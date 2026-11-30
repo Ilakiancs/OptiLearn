@@ -699,7 +699,7 @@ Download Piper from [github.com/rhasspy/piper/releases](https://github.com/rhass
 
 ## License
 
-OptiLearn by Chanitha Abeygunawardena, Ilakian Puvanendra, Sasiru Virajith. This project is licensed under the [MIT License](LICENSE).
+OptiLearn by Ilakian Puvanendra, Chanitha Abeygunawardena, Sasiru Virajith. This project is licensed under the [MIT License](LICENSE).
 
 ---
 
