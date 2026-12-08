@@ -1086,6 +1086,18 @@ class ModelClient:
     ) -> "ToolCallEvent | str":
         model_profile = resolve_model_profile(profile, ROUTE_TUTOR)
         lane_name = lane or model_profile.lane
+        if tools:
+            return await self._ollama_chat_with_tools(
+                messages,
+                tools,
+                image_b64,
+                model_preference,
+                ollama_options,
+                lane=lane_name,
+                feature=feature,
+                cache_status=cache_status,
+                profile=model_profile.name,
+            )
         return await self._ollama_complete(
             messages,
             image_b64,
@@ -1095,6 +1107,83 @@ class ModelClient:
             feature=feature,
             cache_status=cache_status,
             profile=model_profile.name,
+        )
+
+    # ── Ollama tool calling (/api/chat with tools) ─────────────
+    async def _ollama_chat_with_tools(
+        self,
+        messages: list[dict],
+        tools: list[dict],
+        image_b64: str | None,
+        preferred: str = "fast",
+        extra_options: dict[str, Any] | None = None,
+        lane: str | None = None,
+        feature: str = "chat.complete",
+        cache_status: str = "miss",
+        profile: str | None = "tutor_fast",
+    ) -> "ToolCallEvent | str":
+        """Offer tools to the model; return a ToolCallEvent if it calls one, else its text."""
+        model_profile = resolve_model_profile(profile, ROUTE_TUTOR)
+        model_name = await get_active_model("deep") if preferred == "deep" else _profile_local_model(model_profile)
+
+        normalised: list[dict[str, Any]] = []
+        for msg in messages:
+            role = "assistant" if msg.get("role") == "model" else msg.get("role", "user")
+            normalised.append({"role": role, "content": msg.get("content", "")})
+        if image_b64:
+            for entry in reversed(normalised):
+                if entry["role"] == "user":
+                    entry["images"] = [image_b64]
+                    break
+
+        opts: dict[str, Any] = {"temperature": 1.0, "top_p": 0.95, "top_k": 64}
+        if extra_options:
+            opts.update(extra_options)
+        body: dict[str, Any] = {
+            "model": model_name,
+            "messages": normalised,
+            "tools": [{"type": "function", "function": tool} for tool in tools],
+            "stream": False,
+            "options": opts,
+            "keep_alive": model_profile.keep_alive,
+        }
+        if model_profile.think is not None:
+            body["think"] = model_profile.think
+
+        url = f"{settings.OLLAMA_HOST}/api/chat"
+        logger.info("Ollama /api/chat tools → model={} tools={}", model_name, len(tools))
+
+        async def call() -> "ToolCallEvent | str":
+            try:
+                async with httpx.AsyncClient(timeout=_OLLAMA_TIMEOUT) as client:
+                    response = await client.post(url, json=body)
+                    response.raise_for_status()
+                    message = response.json().get("message") or {}
+            except (httpx.ConnectError, httpx.ConnectTimeout, ConnectionRefusedError) as exc:
+                logger.error("Ollama not reachable at {} (tools): {}", settings.OLLAMA_HOST, exc)
+                raise RuntimeError(_OLLAMA_DOWN_MSG) from exc
+            except httpx.TimeoutException as exc:
+                logger.error("Ollama tool call timed out at {}: {}", settings.OLLAMA_HOST, exc)
+                raise RuntimeError(_OLLAMA_TIMEOUT_MSG) from exc
+            for tool_call in message.get("tool_calls") or []:
+                fn = tool_call.get("function") or {}
+                if fn.get("name"):
+                    args = fn.get("arguments") or {}
+                    if isinstance(args, str):
+                        try:
+                            args = json.loads(args)
+                        except json.JSONDecodeError:
+                            args = {}
+                    return ToolCallEvent(tool_name=fn["name"], arguments=args if isinstance(args, dict) else {})
+            return _strip_thinking(message.get("content", ""))
+
+        return await model_scheduler.run_with_lane(
+            lane=lane,
+            feature=feature,
+            route_type=ROUTE_TUTOR,
+            input_size=sum(len(str(m.get("content", ""))) for m in normalised),
+            cache_status=cache_status,
+            call_factory=call,
         )
 
     # ── Ollama streaming (/api/chat — native multi-turn format) ─

@@ -43,6 +43,64 @@ async def _dispatch_tool(tool_name: str, arguments: dict) -> Any:
     return await fn(**arguments)
 
 
+# Tools the tutor model may call, with only the argument the model has to choose; the
+# server fills in the rest (_tool_arguments). gemma4:e2b asks the student for grade and
+# language instead of calling a tool when those are required. update_progress is left
+# out: quiz scores are saved by /api/quiz/submit, and a model-chosen score would
+# overwrite real mastery data.
+_MODEL_ARG = {"detect_language": "text", "retrieve_curriculum": "topic", "generate_quiz": "topic"}
+PLANNING_TOOLS = [
+    {
+        "name": tool["name"],
+        "description": tool["description"],
+        "parameters": {
+            "type": "object",
+            "properties": {_MODEL_ARG[tool["name"]]: tool["parameters"]["properties"][_MODEL_ARG[tool["name"]]]},
+            "required": [_MODEL_ARG[tool["name"]]],
+        },
+    }
+    for tool in TOOL_SCHEMAS
+    if tool["name"] in _MODEL_ARG
+]
+# The planning call only picks a tool. With the full tutor prompt the small model
+# answers in prose and never calls generate_quiz, so planning uses this short prompt.
+PLANNING_PROMPT = (
+    "You choose tools for a school tutor. Look only at the student's latest message. "
+    "Call generate_quiz when they ask for a quiz, a test, a quick check or practice questions. "
+    "Call retrieve_curriculum when they ask to look up a lesson or the curriculum. "
+    "Call detect_language when they ask which language they are using. "
+    "Otherwise reply with the single word NONE."
+)
+_TOOL_ARGS = {
+    "detect_language": ("text",),
+    "retrieve_curriculum": ("topic", "grade_level", "language"),
+    "generate_quiz": ("topic", "level", "language", "n", "student_id"),
+}
+
+
+def _tool_arguments(name: str, args: dict, student: dict, language: str, message: str) -> dict:
+    """Fill in what the server already knows and drop anything the model made up."""
+    args = dict(args or {})
+    if name == "detect_language":
+        args["text"] = str(args.get("text") or message)
+    elif name == "retrieve_curriculum":
+        args["topic"] = str(args.get("topic") or message)
+        args["grade_level"] = student.get("grade_level")
+        args["language"] = language
+    elif name == "generate_quiz":
+        args["topic"] = str(args.get("topic") or message)
+        if args.get("level") not in ("beginner", "intermediate", "advanced"):
+            args["level"] = "beginner"
+        args["language"] = language
+        try:
+            n = int(args.get("n") or 3)
+        except (TypeError, ValueError):
+            n = 3
+        args["n"] = max(1, min(n, 5))
+        args["student_id"] = student["id"]
+    return {key: args[key] for key in _TOOL_ARGS.get(name, ()) if key in args}
+
+
 def _should_plan_tools(message: str, has_image: bool = False) -> bool:
     """Only spend a planning generation when a tool is likely useful."""
     if has_image:
@@ -142,8 +200,11 @@ async def chat(body: ChatRequest) -> StreamingResponse:
                 try:
                     result = await asyncio.wait_for(
                         model_client.complete_with_tools(
-                            messages=messages,
-                            tools=TOOL_SCHEMAS,
+                            messages=[
+                                {"role": "system", "content": PLANNING_PROMPT},
+                                {"role": "user", "content": body.message},
+                            ],
+                            tools=PLANNING_TOOLS,
                             image_b64=body.image_b64,
                             model_preference=model_preference,
                             ollama_options={"num_ctx": 4096, "num_predict": 128},
@@ -156,6 +217,23 @@ async def chat(body: ChatRequest) -> StreamingResponse:
                 except (asyncio.TimeoutError, RuntimeError) as exc:
                     logger.warning("Tool planning skipped; streaming tutor answer directly: {}", exc)
                     result = ""
+
+            tool_result: Any = None
+            if isinstance(result, ToolCallEvent):
+                yield _sse({"type": "tool_start", "tool": result.tool_name})
+                try:
+                    result.arguments = _tool_arguments(
+                        result.tool_name, result.arguments, student, selected_language, body.message
+                    )
+                    tool_result = await _dispatch_tool(result.tool_name, result.arguments)
+                except Exception as exc:
+                    logger.warning("Tool {} failed; answering without it: {}", result.tool_name, exc)
+                    yield _sse({"type": "tool_done", "tool": result.tool_name, "result": None})
+                    tool_result = None
+            if tool_result is None:
+                # The planning call is capped at 128 tokens, so a text reply from it is
+                # only a fragment: stream the full answer instead.
+                result = ""
 
             if not result:
                 result = ""
@@ -174,9 +252,6 @@ async def chat(body: ChatRequest) -> StreamingResponse:
                     yield _sse({"type": "token", "content": token})
 
             if isinstance(result, ToolCallEvent):
-                yield _sse({"type": "tool_start", "tool": result.tool_name})
-
-                tool_result = await _dispatch_tool(result.tool_name, result.arguments)
                 await db.add_message(
                     body.session_id,
                     "tool",
@@ -216,13 +291,6 @@ async def chat(body: ChatRequest) -> StreamingResponse:
                         tool_name=nested_tool.tool_name,
                     )
                     yield _sse({"type": "tool_done", "tool": nested_tool.tool_name, "result": nested_result})
-
-            else:
-                # Non-streamed response (e.g. Gemini tool path returned a plain string).
-                # Emit the entire text as one token chunk to avoid word-splitting artifacts.
-                if result:
-                    assistant_parts.append(result)
-                    yield _sse({"type": "token", "content": result})
 
             yield _sse({"type": "done"})
 
