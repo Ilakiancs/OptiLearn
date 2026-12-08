@@ -17,6 +17,7 @@ from typing import AsyncGenerator
 from loguru import logger
 
 from app.core.config import settings
+from app.core.hf_models import local_model_path
 
 logger.info("TTS client initialised")
 logger.info("Piper binary: {}", settings.PIPER_BINARY)
@@ -129,8 +130,9 @@ def _get_mms_model(model_id: str) -> tuple | None:
     try:
         logger.info("Loading MMS-TTS model {} (first use - may download ~80MB)", model_id)
         from transformers import VitsModel, VitsTokenizer
-        tokenizer = VitsTokenizer.from_pretrained(model_id)
-        model = VitsModel.from_pretrained(model_id)
+        model_ref = local_model_path(model_id)  # load from cache without contacting the Hub
+        tokenizer = VitsTokenizer.from_pretrained(model_ref)
+        model = VitsModel.from_pretrained(model_ref)
         model.eval()
         # Check if uroman romanisation is required
         if getattr(tokenizer, "is_uroman", False):

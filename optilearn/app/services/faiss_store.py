@@ -17,6 +17,7 @@ import numpy as np
 from loguru import logger
 
 from app.core.config import settings
+from app.core.hf_models import local_model_path
 
 # ──────────────────────────────────────────────────────────────
 # Lazy singleton state
@@ -49,7 +50,7 @@ def _resolve_model_ref(model_ref: str, group: str) -> str:
         candidate = os.path.join(".", "models", group, name)
         if os.path.exists(candidate):
             return candidate
-    return model_ref
+    return local_model_path(model_ref)
 
 
 def _load_embed_model() -> Any | None:
