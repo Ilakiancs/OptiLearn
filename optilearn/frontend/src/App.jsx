@@ -198,6 +198,9 @@ function CanonicalOriginRedirect() {
   useEffect(() => {
     const host = window.location.hostname
     if (host === 'localhost' || host === '127.0.0.1') return
+    // The HTTPS port exists so phones get a secure context for the microphone.
+    // connect_url is always the plain-HTTP address, so never redirect away from HTTPS.
+    if (window.location.protocol === 'https:') return
     fetch('/api/network/status', { cache: 'no-store' })
       .then((r) => r.json())
       .then((data) => {
