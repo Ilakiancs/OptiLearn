@@ -308,6 +308,12 @@ def _row_to_dict(row: aiosqlite.Row) -> dict[str, Any]:
     return dict(row)
 
 
+def _without_password_hash(student: dict[str, Any]) -> dict[str, Any]:
+    """Student rows sent to any client must never carry the bcrypt PIN hash."""
+    student.pop("password_hash", None)
+    return student
+
+
 def _mastery_level(mastery: float) -> str:
     """Return mastery level label from a 0–1 mastery score."""
     if mastery >= 0.75:
@@ -1237,7 +1243,7 @@ async def get_all_students() -> list[dict[str, Any]]:
     async with _get_db() as db:
         cursor = await db.execute("SELECT * FROM students ORDER BY created_at DESC")
         rows = await cursor.fetchall()
-        students = [_row_to_dict(r) for r in rows]
+        students = [_without_password_hash(_row_to_dict(r)) for r in rows]
         if not students:
             return students
         ph = ",".join("?" * len(students))
@@ -1283,7 +1289,7 @@ async def get_dashboard_data() -> dict[str, Any]:
     async with _get_db() as db:
         cursor = await db.execute("SELECT * FROM students ORDER BY created_at DESC")
         student_rows = await cursor.fetchall()
-        students = [_row_to_dict(r) for r in student_rows]
+        students = [_without_password_hash(_row_to_dict(r)) for r in student_rows]
 
         if students:
             ph = ",".join("?" * len(students))
@@ -1326,7 +1332,7 @@ async def get_teacher_students() -> list[dict[str, Any]]:
     async with _get_db() as db:
         cursor = await db.execute("SELECT * FROM students ORDER BY name ASC")
         rows = await cursor.fetchall()
-        students = [_row_to_dict(r) for r in rows]
+        students = [_without_password_hash(_row_to_dict(r)) for r in rows]
 
         if not students:
             return students
