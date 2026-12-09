@@ -10,6 +10,7 @@ from __future__ import annotations
 import ipaddress
 import socket
 import subprocess
+import time
 
 import psutil
 from loguru import logger
@@ -17,6 +18,8 @@ from loguru import logger
 from app.core.config import settings
 
 _cached_ip: str | None = None
+_cached_at = 0.0
+_CACHE_SECONDS = 10.0
 
 _PREFERRED_INTERFACE_HINTS = (
     "mobile hotspot",
@@ -105,17 +108,27 @@ def get_hotspot_ip() -> str:
     if candidates:
         candidates.sort(key=lambda row: row[0], reverse=True)
         score, ip, iface = candidates[0]
-        logger.info("Classroom LAN IP detected: {} ({}, score={})", ip, iface, score)
+        logger.debug("Classroom LAN IP detected: {} ({}, score={})", ip, iface, score)
         return ip
 
-    logger.warning("No private LAN address detected; using Windows hotspot fallback")
+    logger.debug("No private LAN address detected; using Windows hotspot fallback")
     return "192.168.137.1"
 
 
 def get_cached_hotspot_ip() -> str:
-    global _cached_ip
-    if _cached_ip is None:
-        _cached_ip = get_hotspot_ip()
+    """The classroom address, checked again every few seconds.
+
+    The teacher often turns the hotspot on after OptiLearn has started. Detecting it
+    only once left the QR code and the student count on the home WiFi address.
+    """
+    global _cached_ip, _cached_at
+    now = time.monotonic()
+    if _cached_ip is None or now - _cached_at > _CACHE_SECONDS:
+        ip = get_hotspot_ip()
+        if ip != _cached_ip:
+            logger.info("Classroom address: {} (was {})", ip, _cached_ip or "not set")
+        _cached_ip = ip
+        _cached_at = now
     return _cached_ip
 
 
