@@ -12,7 +12,71 @@ Usage:
 from __future__ import annotations
 
 import io
+import re
 from loguru import logger
+
+# Unicode block of each language's own script, used to reject OCR or PDF text that
+# came out in the wrong script (for example Sinhala read by the English model).
+_SCRIPT_BLOCKS: dict[str, tuple[int, int]] = {
+    "si": (0x0D80, 0x0DFF),
+    "ta": (0x0B80, 0x0BFF),
+    "ar": (0x0600, 0x06FF), "fa": (0x0600, 0x06FF), "ur": (0x0600, 0x06FF), "ps": (0x0600, 0x06FF),
+    "hi": (0x0900, 0x097F), "mr": (0x0900, 0x097F), "ne": (0x0900, 0x097F),
+    "bn": (0x0980, 0x09FF),
+    "te": (0x0C00, 0x0C7F),
+    "kn": (0x0C80, 0x0CFF),
+    "ml": (0x0D00, 0x0D7F),
+    "th": (0x0E00, 0x0E7F),
+    "ru": (0x0400, 0x04FF), "uk": (0x0400, 0x04FF), "be": (0x0400, 0x04FF),
+    "bg": (0x0400, 0x04FF), "sr": (0x0400, 0x04FF),
+}
+
+# A plain Latin word, optionally wrapped in quotes, brackets or ending punctuation.
+_LATIN_WORD = re.compile(r"[\"'(\[“‘]*[A-Za-z][a-z]*(?:[-'’][A-Za-z]+)*[\"')\].,;:!?”’]*")
+_VOWEL = re.compile(r"[aeiouyAEIOUY]")
+_FORMULA_OR_UNIT = re.compile(r"[(\[]?(?:\d*(?:[A-Z][a-z]?\d*)+|\d+(?:\.\d+)?[a-z]{1,2})[)\].,;:]*")
+# PaddleOCR reads real print at 0.9 to 1.0 confidence; Sinhala run through its
+# English model came back at 0.5 to 0.7 when tested.
+_MIN_MEAN_CONFIDENCE = 0.8
+
+
+def extracted_text_usable(text: str | None, language: str | None = None) -> bool:
+    """
+    Return False when OCR or PDF text is clearly not real text.
+
+    Two failure modes matter for Sri Lankan classrooms:
+    - Sinhala or Tamil read by a model for another script comes back as Latin noise.
+    - PDFs typed in legacy FM Sinhala or Bamini Tamil fonts extract as ASCII
+      mojibake such as "m%Ndixl, Yak".
+    When this returns False, callers send the page image to the vision model instead.
+    """
+    value = (text or "").strip()
+    letters = [ch for ch in value if ch.isalpha()]
+    if len(letters) < 3:
+        return False
+
+    code = (language or "").lower().split("-")[0]
+    block = _SCRIPT_BLOCKS.get(code)
+    if block:
+        in_script = sum(1 for ch in letters if block[0] <= ord(ch) <= block[1])
+        # Textbooks mix in English terms and formulae, so half is enough.
+        return in_script / len(letters) >= 0.5
+
+    latin = sum(1 for ch in letters if ch.isascii())
+    if latin / len(letters) < 0.7:
+        return True  # mostly another script: nothing to judge it by here
+
+    words = junk = 0
+    for tok in value.split():
+        if len(tok) < 2 or not any(ch.isalpha() for ch in tok) or _FORMULA_OR_UNIT.fullmatch(tok):
+            continue  # punctuation, single letters, CO2, C6H12O6, 5cm, 2x
+        if _LATIN_WORD.fullmatch(tok) and _VOWEL.search(tok):
+            words += 1
+        else:
+            junk += 1  # "adcse65s", "m%Ndixl", "qQ6": OCR noise or legacy-font codes
+    if words + junk < 4:
+        return True  # too little text to judge
+    return words / (words + junk) >= 0.6
 
 # PaddleOCR language codes for scripts used in refugee-classroom contexts.
 # Latin-script languages (en, fr, sw, so, es, pt, de, …) all use "en".
@@ -87,6 +151,11 @@ def extract_text(image_bytes: bytes, hint_lang: str | None = None) -> str:
     no readable text, or an error occurs — callers should fall back to
     the vision-model path in that case.
     """
+    code = (hint_lang or "").lower().split("-")[0]
+    if code == "si":
+        # PaddleOCR has no Sinhala model; its English model turns Sinhala into Latin noise.
+        logger.info("PaddleOCR has no Sinhala model; using the vision model instead")
+        return ""
     try:
         import numpy as np
         from PIL import Image
@@ -103,6 +172,7 @@ def extract_text(image_bytes: bytes, hint_lang: str | None = None) -> str:
             return ""
 
         lines: list[str] = []
+        confidences: list[float] = []
         for detection in result[0]:
             if not detection or len(detection) < 2:
                 continue
@@ -110,11 +180,20 @@ def extract_text(image_bytes: bytes, hint_lang: str | None = None) -> str:
             if isinstance(text_conf, (list, tuple)) and len(text_conf) >= 1:
                 text = str(text_conf[0]).strip()
                 conf = float(text_conf[1]) if len(text_conf) > 1 else 1.0
+                if text:
+                    confidences.append(conf)
                 if text and conf > 0.4:
                     lines.append(text)
 
         extracted = "\n".join(lines)
-        logger.info("PaddleOCR: {} chars extracted (lang={})", len(extracted), lang)
+        mean_conf = sum(confidences) / len(confidences) if confidences else 0.0
+        logger.info("PaddleOCR: {} chars extracted (lang={}, mean confidence {:.2f})", len(extracted), lang, mean_conf)
+        if extracted and mean_conf < _MIN_MEAN_CONFIDENCE:
+            logger.info("PaddleOCR is unsure of this text (wrong script or a poor photo); using the vision model")
+            return ""
+        if extracted and not extracted_text_usable(extracted, hint_lang):
+            logger.info("PaddleOCR text does not look like {} text; using the vision model", hint_lang or "real")
+            return ""
         return extracted
 
     except ImportError:

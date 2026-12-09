@@ -90,7 +90,18 @@ export default function SetupScreen() {
         title: 'Turn on your WiFi Hotspot',
         description: "Go to Windows Settings > Network > Mobile Hotspot > Turn On. Name it 'OptiLearn' so students know which network to join.",
         action: (
-          <a href="ms-settings:network-mobilehotspot" style={{ ...inputStyle, minHeight: 42, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', textDecoration: 'none', fontWeight: 700, color: '#2a8dbf', background: 'rgba(42,141,191,0.12)' }}>
+          <a
+            href="ms-settings:network-mobilehotspot"
+            onClick={(event) => {
+              // In the desktop app, open Settings from Python so WebView2 does not
+              // show its "localhost wants to open this application" prompt.
+              const openSettings = window.pywebview?.api?.open_hotspot_settings
+              if (openSettings) {
+                event.preventDefault()
+                openSettings()
+              }
+            }}
+            style={{ ...inputStyle, minHeight: 42, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', textDecoration: 'none', fontWeight: 700, color: '#2a8dbf', background: 'rgba(42,141,191,0.12)' }}>
             Open Hotspot Settings
           </a>
         ),
@@ -157,7 +168,7 @@ export default function SetupScreen() {
         <form onSubmit={submit} style={{ border: '1px solid var(--border)', borderRadius: 12, padding: 18, display: 'grid', gap: 12 }}>
           <label style={{ display: 'grid', gap: 5 }}>
             <span style={{ color: 'var(--text-muted)', fontSize: '0.84rem' }}>Display Name</span>
-            <input style={inputStyle} value={form.display_name} onChange={(e) => setForm((f) => ({ ...f, display_name: e.target.value }))} placeholder="Ms. Fatima" />
+            <input style={inputStyle} value={form.display_name} onChange={(e) => setForm((f) => ({ ...f, display_name: e.target.value }))} placeholder="Ms. Tharushi" />
           </label>
           <label style={{ display: 'grid', gap: 5 }}>
             <span style={{ color: 'var(--text-muted)', fontSize: '0.84rem' }}>Username</span>

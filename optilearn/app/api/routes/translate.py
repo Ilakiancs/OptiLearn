@@ -31,6 +31,7 @@ from pydantic import BaseModel
 
 from app.core.config import settings
 from app.core.grades import normalize_grade_level
+from app.core.glossary import glossary_lines, glossary_prompt_block, missing_terms, missing_terms_note
 from app.core.languages import language_display_name, language_output_issue, language_prompt_label
 from app.core.prompts import OPTILEARN_26B_SYSTEM_PROMPT
 from app.core.text_formatting import normalize_ai_output
@@ -40,6 +41,7 @@ from app.services.model_client import MODEL_SWITCH_TOKEN, ensure_ollama_model, h
 from app.services.whisper_client import (
     get_transcriber_status,
     transcribe_chunk,
+    warmup_language_transcriber,
     warmup_transcriber,
 )
 
@@ -112,7 +114,7 @@ async def warmup_translation_model() -> dict:
                     "prompt": "ready",
                     "stream": False,
                     "keep_alive": "60m",
-                    "options": {"num_predict": 1, "temperature": 0},
+                    "options": {"num_ctx": settings.OLLAMA_NUM_CTX, "num_predict": 1, "temperature": 0},
                 }
                 async with httpx.AsyncClient(
                     timeout=httpx.Timeout(connect=5.0, read=90.0, write=10.0, pool=5.0)
@@ -199,7 +201,7 @@ TRANSLATED: <translation here>"""
 
 _TRANSLATE_SYSTEM_PROMPT = """\
 You are OptiLearn's classroom translation engine.
-You translate teacher transcripts for displaced students.
+You translate teacher transcripts for students in refugee and Sri Lankan classrooms.
 Silently repair obvious speech-to-text errors using classroom context.
 Keep math/science names, numbers, and examples accurate.
 Return only the final student-facing translation.
@@ -230,18 +232,12 @@ Transcript:
 _TRANSCRIPT_GROUP_MAX_CHARS = 650
 
 
-def _translation_glossary(target_language: str) -> str:
+def _translation_glossary(target_language: str, transcript: str = "") -> str:
+    # Sinhala, Tamil and English: the official school terms for subject words in this text.
+    official = glossary_lines(transcript, target_language)
+    if official:
+        return official
     glossaries = {
-        "si": (
-            "- fraction = භාගය\n"
-            "- numerator / top number = ලවය\n"
-            "- denominator / bottom number = හරය\n"
-            "- equivalent fractions = සමාන භාග\n"
-            "- whole = සම්පූර්ණය\n"
-            "- part = කොටස\n"
-            "- one half = අඩක් / දෙකෙන් එක\n"
-            "- two over four = හතරෙන් දෙක"
-        ),
         "ps": (
             "- water = \u0627\u0648\u0628\u0647\n"
             "- sunlight = \u062f \u0644\u0645\u0631 \u0631\u06bc\u0627\n"
@@ -316,7 +312,7 @@ async def _call_ollama_translation(
             lang=lang_display,
             grade=grade_level,
             age=age,
-            glossary=_translation_glossary(target_language),
+            glossary=_translation_glossary(target_language, transcript),
             quality_note="",
             transcript=transcript,
         ),
@@ -326,7 +322,7 @@ async def _call_ollama_translation(
             "temperature": 0.15,
             "top_p": 0.85,
             "top_k": 32,
-            "num_ctx": 2048,
+            "num_ctx": settings.OLLAMA_NUM_CTX,
             "num_predict": num_predict,
         },
     }
@@ -368,13 +364,14 @@ async def _translate_text(
         return "", False
     try:
         quality_note = ""
-        for num_predict in (768, 1280, 1280):
+        usable = ""  # a correct-language translation kept in case the term retry does worse
+        for attempt, num_predict in enumerate((768, 1280, 1280)):
             lang_display = _lang_prompt(target_language)
             prompt = _TRANSLATE_TEXT_PROMPT.format(
                 lang=lang_display,
                 grade=grade_level,
                 age=age,
-                glossary=_translation_glossary(target_language),
+                glossary=_translation_glossary(target_language, transcript),
                 quality_note=quality_note,
                 transcript=transcript,
             )
@@ -389,7 +386,7 @@ async def _translate_text(
                     "temperature": 0.15,
                     "top_p": 0.85,
                     "top_k": 32,
-                    "num_ctx": 2048,
+                    "num_ctx": settings.OLLAMA_NUM_CTX,
                     "num_predict": num_predict,
                 },
                 lane="live_translation",
@@ -417,12 +414,20 @@ async def _translate_text(
                         "Do not use any unrelated language or script. Preserve formulas such as H2O and O2 as plain text.\n"
                     )
                     continue
+                missing = missing_terms(transcript, translation, target_language) if attempt == 0 else []
+                if missing:
+                    logger.info("Translation term retry lang={} missing={}", target_language, [m[0] for m in missing])
+                    usable = translation
+                    quality_note = missing_terms_note(missing)
+                    continue
                 logger.info(
                     "Translated transcript: original={!r} translated={!r}",
                     transcript[:50],
                     translation[:50],
                 )
                 return translation, switched
+        if usable:
+            return usable, False
         logger.error(
             "Translation returned empty after retry for transcript={!r}",
             transcript[:120],
@@ -658,6 +663,9 @@ async def _generate_notes(
             "- Use plain text for formulas; never output raw LaTeX such as $...$ or \\text{}\n\n"
             f"Lesson transcript:\n{full_transcript_translated[:10000]}"
         )
+        terms_block = glossary_prompt_block(full_transcript_translated[:10000], target_language)
+        if terms_block:
+            prompt = f"{terms_block}\n{prompt}"
 
         source_hash = generated_cache.hash_text(full_transcript_translated)
         cache_key = generated_cache.make_cache_key(
@@ -668,12 +676,14 @@ async def _generate_notes(
                 "grade": student.get("grade_level", 1),
                 "source_hash": source_hash,
             },
-            prompt_version="translate-notes-v3",
+            prompt_version="translate-notes-v4",
         )
         cached_notes = await generated_cache.get_text(cache_key, "class.notes")
         if cached_notes:
             notes = normalize_ai_output(cached_notes)
         else:
+            # A whole lesson transcript needs a larger window than OLLAMA_NUM_CTX. This runs
+            # once at the end of a class, so the one model reload it causes is acceptable.
             num_ctx = 8192
             notes = await _ollama_generate_notes(prompt, num_ctx)
 
@@ -754,6 +764,7 @@ async def _generate_notes(
 class StartRequest(BaseModel):
     student_id: str
     target_language: str
+    lesson_language: str = ""  # language being spoken; si and ta load their own speech model
 
 
 class TextChunkRequest(BaseModel):
@@ -785,7 +796,15 @@ async def translate_start(body: StartRequest) -> dict:
         "Translate session started id={} student={} lang={}",
         session_id, body.student_id, body.target_language,
     )
+    if body.lesson_language:
+        # Load the Sinhala or Tamil speech model now, so the first chunk is not delayed.
+        task = asyncio.create_task(warmup_language_transcriber(body.lesson_language))
+        _language_warmups.add(task)
+        task.add_done_callback(_language_warmups.discard)
     return {"session_id": session_id, "target_language": body.target_language}
+
+
+_language_warmups: set[asyncio.Task] = set()
 
 
 @router.post("/text-chunk")
@@ -1434,7 +1453,7 @@ def _render_notes_pdf(
     story.extend([
         Spacer(1, 8 * mm),
         HRFlowable(width="100%", thickness=1, color=HexColor("#dadce0"), spaceBefore=4 * mm, spaceAfter=3 * mm),
-        Paragraph("Generated by OptiLearn | Gemma 4 Good Hackathon 2026 | Opti5 Labs", footer_style),
+        Paragraph("Generated by OptiLearn | Opti5 Labs", footer_style),
     ])
 
     doc.build(story)

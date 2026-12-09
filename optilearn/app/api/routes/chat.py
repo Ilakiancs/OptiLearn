@@ -17,6 +17,7 @@ from PIL import Image
 
 from app.api.sse import sse as _sse
 from app.core.config import settings
+from app.core.glossary import glossary_prompt_block
 from app.core.prompts import build_system_prompt
 from app.models.schemas import ChatRequest
 from app.services import context_prep, db
@@ -185,6 +186,11 @@ async def chat(body: ChatRequest) -> StreamingResponse:
             model_preference = body.model_preference or "fast"
             saved_history = await db.get_session_messages(body.session_id)
             recent_history = context_prep.select_chat_history(saved_history, body.message)
+            # Standard Sinhala/Tamil school terms for subject words in this exchange.
+            recent_text = " ".join(str(m.get("content") or "") for m in recent_history[-2:])
+            terms_block = glossary_prompt_block(f"{body.message}\n{recent_text}", selected_language)
+            if terms_block:
+                system_prompt = f"{system_prompt}\n\n{terms_block}"
 
             await db.add_message(body.session_id, "user", body.message)
             assistant_parts: list[str] = []
@@ -207,7 +213,7 @@ async def chat(body: ChatRequest) -> StreamingResponse:
                             tools=PLANNING_TOOLS,
                             image_b64=body.image_b64,
                             model_preference=model_preference,
-                            ollama_options={"num_ctx": 4096, "num_predict": 128},
+                            ollama_options={"num_ctx": settings.OLLAMA_NUM_CTX, "num_predict": 128},
                             lane="student_chat",
                             feature="chat.tool_planning",
                             profile="tutor_fast",
@@ -243,7 +249,7 @@ async def chat(body: ChatRequest) -> StreamingResponse:
                     image_b64=body.image_b64,
                     model_preference=model_preference,
                     enable_thinking=False,
-                    ollama_options={"num_ctx": 4096, "num_predict": 384},
+                    ollama_options={"num_ctx": settings.OLLAMA_NUM_CTX, "num_predict": 384},
                     lane="student_chat",
                     feature="chat.direct_stream",
                     profile="tutor_fast",

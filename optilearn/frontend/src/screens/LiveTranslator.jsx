@@ -30,6 +30,8 @@ const C = {
 
 const LIVE_AUDIO_SAMPLE_RATE = 16000
 const WORDS_PER_TRANSLATION_CHUNK = 20
+// "Translate to" starts on Sinhala unless the student has chosen their own language.
+const DEFAULT_TRANSLATE_TO = 'si'
 
 // ── WAV conversion helpers ─────────────────────────────────────
 function buildWavBuffer(samples, sampleRate) {
@@ -224,7 +226,7 @@ export default function LiveTranslator() {
   // Phase: "idle" | "recording" | "ending" | "notes"
   const [phase, setPhase] = useState('idle')
   const [sessionId, setSessionId] = useState(null)
-  const [targetLanguage, setTargetLanguage] = useState(student?.language || 'en')
+  const [targetLanguage, setTargetLanguage] = useState(student?.language || DEFAULT_TRANSLATE_TO)
   const [lessonLanguage, setLessonLanguage] = useState('en')
   const [languages, setLanguages] = useState([])
   const [chunks, setChunks] = useState([])
@@ -254,7 +256,7 @@ export default function LiveTranslator() {
   // ── Shared Live Class (teacher-led) join state ─────────────────
   const [activeSessions, setActiveSessions] = useState([])
   const [joinedSession, setJoinedSession] = useState(null) // {session_id, title, source_language, status}
-  const [joinLang, setJoinLang] = useState(student?.language || 'en')
+  const [joinLang, setJoinLang] = useState(student?.language || DEFAULT_TRANSLATE_TO)
   const [joiningId, setJoiningId] = useState(null)
   const [liveChunks, setLiveChunks] = useState([])
   const [liveStatus, setLiveStatus] = useState(null)
@@ -954,7 +956,7 @@ export default function LiveTranslator() {
     const r = await fetch('/api/translate/start', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ student_id: studentId, target_language: targetLanguage }),
+      body: JSON.stringify({ student_id: studentId, target_language: targetLanguage, lesson_language: lessonLanguage }),
     })
     const { session_id } = await r.json()
     setSessionId(session_id)

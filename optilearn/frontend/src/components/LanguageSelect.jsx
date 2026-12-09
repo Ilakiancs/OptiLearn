@@ -3,9 +3,9 @@
  * object returned by /api/feature1/languages.
  *
  * Groups:
- *   top      — English, shown first with no optgroup header
- *   refugee  — Refugee Camp Languages (UNHCR priority list)
- *   other    — All other languages, alphabetically sorted
+ *   common   — Common languages for Sri Lankan classrooms (Sinhala, Tamil,
+ *              Arabic, Hindi, Telugu), shown first in that order
+ *   other    — Every other language, alphabetically sorted
  *
  * Falls back to a flat list when group information is absent (e.g. the
  * FALLBACK_LANGUAGES constant in HomeScreen that has no group field).
@@ -29,10 +29,9 @@ export default function LanguageSelect({
   includeAutoDetect,
   format = 'flag',
 }) {
-  const top     = languages.filter(l => l.group === 'top')
-  const refugee = languages.filter(l => l.group === 'refugee')
-  const other   = languages.filter(l => l.group === 'other')
-  const hasGroups = refugee.length > 0 || other.length > 0
+  const common = languages.filter(l => l.group === 'common')
+  const other  = languages.filter(l => l.group === 'other')
+  const hasGroups = common.length > 0 || other.length > 0
 
   function label(l) {
     if (format === 'code') return `${l.code.toUpperCase()} ${l.name}`
@@ -46,18 +45,15 @@ export default function LanguageSelect({
       )}
       {hasGroups ? (
         <>
-          {top.map(l => (
-            <option key={l.code} value={l.code}>{label(l)}</option>
-          ))}
-          {refugee.length > 0 && (
-            <optgroup label="Common Languages">
-              {refugee.map(l => (
+          {common.length > 0 && (
+            <optgroup label="Common languages">
+              {common.map(l => (
                 <option key={l.code} value={l.code}>{label(l)}</option>
               ))}
             </optgroup>
           )}
           {other.length > 0 && (
-            <optgroup label="All Languages">
+            <optgroup label="All languages">
               {other.map(l => (
                 <option key={l.code} value={l.code}>{label(l)}</option>
               ))}

@@ -27,6 +27,7 @@ from pydantic import BaseModel
 from app.api.routes.auth import get_current_teacher
 from app.api.sse import sse as _sse
 from app.core.config import settings
+from app.core.glossary import glossary_lines, glossary_prompt_block, missing_terms, missing_terms_note
 from app.core.languages import language_display_name, language_output_issue, language_prompt_label
 from app.core.prompts import OPTILEARN_26B_SYSTEM_PROMPT
 from app.core.text_formatting import normalize_ai_output
@@ -34,7 +35,7 @@ from app.services import db as db_service
 from app.services import faiss_store
 from app.services.model_client import MODEL_SWITCH_TOKEN, route_generate_with_fallback
 from app.services.model_scheduler import LANE_LIVE_CLASS_TRANSLATION
-from app.services.whisper_client import transcribe_chunk
+from app.services.whisper_client import transcribe_chunk, warmup_language_transcriber
 
 router = APIRouter(prefix="/live-class", tags=["live-class"])
 
@@ -90,7 +91,11 @@ def _lang_prompt(code: str) -> str:
     return language_prompt_label(code)
 
 
-def _live_translation_glossary(target_language: str) -> str:
+def _live_translation_glossary(target_language: str, source_text: str = "") -> str:
+    # Sinhala, Tamil and English: the official school terms for subject words in this chunk.
+    official = glossary_lines(source_text, target_language)
+    if official:
+        return official
     glossaries = {
         "ps": (
             "- water = \u0627\u0648\u0628\u0647\n"
@@ -200,11 +205,12 @@ async def _translate_and_store(session_id: str, chunk_index: int, source_text: s
     lang_display = _lang_prompt(target_language)
     quality_note = ""
     translated = ""
+    usable = ""  # a correct-language translation kept in case the term retry does worse
     try:
         for attempt in range(3):
             prompt = _TRANSLATE_PROMPT.format(
                 lang=lang_display,
-                glossary=_live_translation_glossary(target_language),
+                glossary=_live_translation_glossary(target_language, source_text),
                 quality_note=quality_note,
                 transcript=source_text,
             )
@@ -216,7 +222,7 @@ async def _translate_and_store(session_id: str, chunk_index: int, source_text: s
                 enable_thinking=False,
                 ollama_options={
                     "temperature": 0.15, "top_p": 0.85, "top_k": 32,
-                    "num_ctx": 2048, "num_predict": 512,
+                    "num_ctx": settings.OLLAMA_NUM_CTX, "num_predict": 512,
                 },
                 lane=LANE_LIVE_CLASS_TRANSLATION,
                 feature="live_class.translate",
@@ -229,7 +235,17 @@ async def _translate_and_store(session_id: str, chunk_index: int, source_text: s
             translated = normalize_ai_output("".join(parts))
             issue = language_output_issue(translated, target_language)
             if not issue:
-                break
+                # One extra try when a standard school term was dropped or changed.
+                missing = missing_terms(source_text, translated, target_language) if attempt == 0 else []
+                if not missing:
+                    break
+                usable = translated
+                logger.info(
+                    "Live class translation term retry chunk={} lang={} missing={}",
+                    chunk_index, target_language, [m[0] for m in missing],
+                )
+                quality_note = missing_terms_note(missing)
+                continue
             logger.warning(
                 "Live class translation retry session={} chunk={} lang={} issue={} output={!r}",
                 session_id,
@@ -248,6 +264,8 @@ async def _translate_and_store(session_id: str, chunk_index: int, source_text: s
         logger.error("Live class translation error chunk={} lang={}: {}", chunk_index, target_language, exc)
         translated = ""
 
+    if not translated and usable:
+        translated = usable
     if not translated:
         translated = source_text  # fallback: show original if translation failed
         logger.warning(
@@ -378,7 +396,8 @@ async def _generate_class_notes(session_id: str, target_language: str) -> None:
             "Base notes only on the transcript; do not invent facts, examples, dates, formulas, or conclusions.\n"
             "Preserve names, numbers, units, formulas, and cause/effect relationships accurately.\n"
             "Do not include hidden reasoning or commentary.\n\n"
-            f"{transcript[:4000]}"
+            + glossary_prompt_block(transcript[:4000], target_language)
+            + f"\n{transcript[:4000]}"
         )
         parts: list[str] = []
         try:
@@ -386,7 +405,7 @@ async def _generate_class_notes(session_id: str, target_language: str) -> None:
                 prompt, "TRANSLATION",
                 system_prompt=_NOTES_SYSTEM,
                 enable_thinking=False,
-                ollama_options={"temperature": 0.3, "num_ctx": 4096, "num_predict": 1024},
+                ollama_options={"temperature": 0.3, "num_ctx": settings.OLLAMA_NUM_CTX, "num_predict": 1024},
                 lane=LANE_LIVE_CLASS_TRANSLATION,
                 feature="live_class.notes",
                 profile="translation_fast",
@@ -499,7 +518,14 @@ async def start_live_class(
         )
         await conn.commit()
     logger.info("Live class started: {} by teacher {}", session_id, teacher["id"])
+    # Load the Sinhala or Tamil speech model now, so the first chunk is not delayed.
+    task = asyncio.create_task(warmup_language_transcriber(body.source_language))
+    _warmups.add(task)
+    task.add_done_callback(_warmups.discard)
     return {"session_id": session_id, "join_code": join_code, "status": "active"}
+
+
+_warmups: set[asyncio.Task] = set()
 
 
 @router.post("/{session_id}/audio-chunk")

@@ -210,8 +210,10 @@ _LANGUAGE_ALIASES: dict[str, str] = {
 }
 
 _SCRIPT_CHECKS: dict[str, tuple[str, list[str]]] = {
-    "si": (r"[\u0D80-\u0DFF]", [r"[\u0B80-\u0BFF]", r"[\u0600-\u06FF]", r"[\u0400-\u04FF]"]),
-    "ta": (r"[\u0B80-\u0BFF]", [r"[\u0D80-\u0DFF]", r"[\u0600-\u06FF]", r"[\u0400-\u04FF]"]),
+    # Any other Indic script counts as drift: the small model has slipped Gujarati and
+    # Malayalam words into Sinhala output, which the old Tamil-only check let through.
+    "si": (r"[\u0D80-\u0DFF]", [r"[\u0900-\u0D7F]", r"[\u0E00-\u0E7F]", r"[\u0600-\u06FF]", r"[\u0400-\u04FF]"]),
+    "ta": (r"[\u0B80-\u0BFF]", [r"[\u0900-\u0B7F]", r"[\u0C00-\u0DFF]", r"[\u0E00-\u0E7F]", r"[\u0600-\u06FF]", r"[\u0400-\u04FF]"]),
     "uk": (r"[\u0400-\u04FF]", [r"[\u0600-\u06FF]", r"[\u0D80-\u0DFF]", r"[\u0B80-\u0BFF]", r"[\u4E00-\u9FFF]"]),
     "ps": (r"[\u0600-\u06FF]", [r"[\u0400-\u04FF]", r"[\u0D80-\u0DFF]", r"[\u0B80-\u0BFF]", r"[\u0900-\u097F]", r"[\u4E00-\u9FFF]"]),
     "ru": (r"[\u0400-\u04FF]", [r"[\u0600-\u06FF]", r"[\u0D80-\u0DFF]", r"[\u0B80-\u0BFF]", r"[\u4E00-\u9FFF]"]),

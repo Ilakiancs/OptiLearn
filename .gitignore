@@ -85,3 +85,7 @@ optilearn/uvicorn_check.*.log
 
 # Root-level stray lock file
 /package-lock.json
+
+# Windows installer build output
+optilearn/packaging/windows/build/
+optilearn/packaging/windows/dist/

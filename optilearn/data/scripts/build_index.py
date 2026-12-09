@@ -22,6 +22,7 @@ from sentence_transformers import SentenceTransformer
 from tqdm import tqdm
 
 from app.core.config import settings
+from app.services.faiss_store import _resolve_model_ref, encode, write_index_marker
 
 # ──────────────────────────────────────────────────────────────
 # Passage splitting
@@ -110,15 +111,11 @@ def build_index() -> None:
     logger.info("Total passages to embed: {}", len(all_passages))
 
     logger.info("Loading embedding model: {}", embed_model_name)
-    model = SentenceTransformer(embed_model_name)
+    model = SentenceTransformer(_resolve_model_ref(embed_model_name, "embeddings"))
 
     texts = [p["text"] for p in all_passages]
-    embeddings: np.ndarray = model.encode(
-        texts,
-        show_progress_bar=True,
-        batch_size=32,
-        convert_to_numpy=True,
-    )
+    # Same prefixes and normalisation as live queries (faiss_store.encode).
+    embeddings: np.ndarray = encode(model, texts, "passage")
 
     dim = embeddings.shape[1]
     index = faiss.IndexFlatL2(dim)
@@ -126,6 +123,7 @@ def build_index() -> None:
 
     os.makedirs(os.path.dirname(index_path), exist_ok=True)
     faiss.write_index(index, index_path)
+    write_index_marker()
     logger.info("FAISS index saved to {}", index_path)
 
     with open(meta_path, "w", encoding="utf-8") as fh:

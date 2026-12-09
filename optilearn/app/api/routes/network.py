@@ -34,7 +34,7 @@ _student_count_cache: tuple[float, int] = (0.0, 0)
 _STUDENT_COUNT_TTL = 8.0
 
 # Cache the QR PNG — server URL never changes after startup
-_qr_bytes_cache: bytes | None = None
+_qr_bytes_cache: tuple[str, bytes] | None = None  # (url, png)
 
 _CAPTIVE_HOST_HINTS = (
     "captive.apple.com",
@@ -202,21 +202,23 @@ async def refresh_network_status() -> dict:
 
 def _qr_png_bytes() -> bytes:
     global _qr_bytes_cache  # noqa: PLW0603
-    if _qr_bytes_cache is not None:
-        return _qr_bytes_cache
+    url = _primary_connect_url()
+    # Keyed by URL so the QR code follows the classroom address when the hotspot turns on.
+    if _qr_bytes_cache is not None and _qr_bytes_cache[0] == url:
+        return _qr_bytes_cache[1]
     qr = qrcode.QRCode(
         version=2,
         error_correction=qrcode.constants.ERROR_CORRECT_H,
         box_size=12,
         border=4,
     )
-    qr.add_data(_primary_connect_url())
+    qr.add_data(url)
     qr.make(fit=True)
     img = qr.make_image(fill_color=THEME_BLUE, back_color="white")
     buf = io.BytesIO()
     img.save(buf, format="PNG")
-    _qr_bytes_cache = buf.getvalue()
-    return _qr_bytes_cache
+    _qr_bytes_cache = (url, buf.getvalue())
+    return _qr_bytes_cache[1]
 
 
 @router.get("/api/network/qr")

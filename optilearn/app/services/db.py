@@ -1401,8 +1401,12 @@ async def get_teacher_students() -> list[dict[str, Any]]:
 
             alerts: list[str] = []
 
-            last_active = _parse_db_datetime_utc(student.get("last_active"))
-            if last_active is None or (now - last_active) > timedelta(days=3):
+            # A student who has never been active is measured from when they were
+            # added, so a brand-new student is not flagged as inactive straight away.
+            last_seen = _parse_db_datetime_utc(student.get("last_active")) or _parse_db_datetime_utc(
+                student.get("created_at")
+            )
+            if last_seen is not None and (now - last_seen) > timedelta(days=3):
                 alerts.append("inactive_3_days")
 
             if sid in stuck_set:

@@ -68,21 +68,17 @@ from pathlib import Path
 
 spec = importlib.util.find_spec("imgaug")
 if spec is not None and spec.origin is not None:
-    path = Path(spec.origin)
+    path = Path(spec.origin).parent / "imgaug.py"  # origin is the package __init__.py
     text = path.read_text(encoding="utf-8")
-    old = '''if NP_VERSION < 2:
-    NP_FLOAT_TYPES = set(np.sctypes["float"])
-    NP_INT_TYPES = set(np.sctypes["int"])
-    NP_UINT_TYPES = set(np.sctypes["uint"])
-else:
-    NP_FLOAT_TYPES = {np.float16, np.float32, np.float64}
-    NP_INT_TYPES = {np.int8, np.int16, np.int32, np.int64}
-    NP_UINT_TYPES = {np.uint8, np.uint16, np.uint32, np.uint64}'''
-    new = '''NP_FLOAT_TYPES = {np.float16, np.float32, np.float64}
-NP_INT_TYPES = {np.int8, np.int16, np.int32, np.int64}
-NP_UINT_TYPES = {np.uint8, np.uint16, np.uint32, np.uint64}'''
-    if old in text:
-        path.write_text(text.replace(old, new), encoding="utf-8")
+    # imgaug 0.4.0 reads np.sctypes, which NumPy 2 removed.
+    fixes = {
+        'set(np.sctypes["float"])': "{np.float16, np.float32, np.float64}",
+        'set(np.sctypes["int"])': "{np.int8, np.int16, np.int32, np.int64}",
+        'set(np.sctypes["uint"])': "{np.uint8, np.uint16, np.uint32, np.uint64}",
+    }
+    for old, new in fixes.items():
+        text = text.replace(old, new)
+    path.write_text(text, encoding="utf-8")
 PY
 echo "  ✓ Dependencies installed"
 

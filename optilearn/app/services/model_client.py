@@ -274,7 +274,7 @@ async def warmup_tutor_model() -> dict[str, Any]:
                     {"role": "user", "content": "ready"},
                 ],
                 "stream": False,
-                "options": {"num_ctx": 1024, "num_predict": 1, "temperature": 0},
+                "options": {"num_ctx": settings.OLLAMA_NUM_CTX, "num_predict": 1, "temperature": 0},
                 "keep_alive": model_profile.keep_alive,
             }
             if model_profile.think is not None:
@@ -588,6 +588,7 @@ async def _ollama_stream(
     opts: dict[str, Any] = {"temperature": 1.0, "top_p": 0.95, "top_k": 64}
     if extra_options:
         opts.update(extra_options)
+    opts.setdefault("num_ctx", settings.OLLAMA_NUM_CTX)
     body: dict[str, Any] = {
         "model": model_name,
         "prompt": prompt,
@@ -1139,6 +1140,7 @@ class ModelClient:
         opts: dict[str, Any] = {"temperature": 1.0, "top_p": 0.95, "top_k": 64}
         if extra_options:
             opts.update(extra_options)
+        opts.setdefault("num_ctx", settings.OLLAMA_NUM_CTX)
         body: dict[str, Any] = {
             "model": model_name,
             "messages": normalised,
@@ -1225,6 +1227,7 @@ class ModelClient:
         opts: dict[str, Any] = {"temperature": 1.0, "top_p": 0.95, "top_k": 64}
         if extra_options:
             opts.update(extra_options)
+        opts.setdefault("num_ctx", settings.OLLAMA_NUM_CTX)
 
         body: dict[str, Any] = {
             "model": model_name,
@@ -1325,6 +1328,7 @@ class ModelClient:
         opts: dict[str, Any] = {"temperature": 1.0, "top_p": 0.95, "top_k": 64}
         if extra_options:
             opts.update(extra_options)
+        opts.setdefault("num_ctx", settings.OLLAMA_NUM_CTX)
 
         body: dict[str, Any] = {
             "model": model_name,
