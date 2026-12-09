@@ -13,9 +13,13 @@ Sub LogLaunch(message)
     On Error GoTo 0
 End Sub
 
-' Prefer the venv pythonw so the right packages are available
+' Prefer the Python bundled by the Windows installer, then the developer venv
+bundledPyw = base & "\python\pythonw.exe"
 venvPyw = base & "\.venv\Scripts\pythonw.exe"
-If fso.FileExists(venvPyw) Then
+If fso.FileExists(bundledPyw) Then
+    selectedPyw = bundledPyw
+    LogLaunch "Using bundled pythonw: " & selectedPyw
+ElseIf fso.FileExists(venvPyw) Then
     selectedPyw = venvPyw
     LogLaunch "Using venv pythonw: " & selectedPyw
 Else

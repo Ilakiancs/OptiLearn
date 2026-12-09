@@ -17,6 +17,16 @@ _DESKTOP_LOG_PATH = os.path.join(_BASE_DIR, 'optilearn_desktop.log')
 os.chdir(_BASE_DIR)
 sys.path.insert(0, _BASE_DIR)
 
+# pythonw (what the Start Menu shortcut runs) has no console, so sys.stdout and
+# sys.stderr are None. uvicorn's log setup calls sys.stdout.isatty() and crashes, and
+# any library that prints would fail too. Send both to a log file instead.
+if sys.stdout is None or sys.stderr is None:
+    _console = open(os.path.join(_BASE_DIR, 'optilearn_console.log'), 'w', encoding='utf-8', buffering=1)
+    if sys.stdout is None:
+        sys.stdout = _console
+    if sys.stderr is None:
+        sys.stderr = _console
+
 
 def _desktop_log(message: str) -> None:
     """Write launcher diagnostics before stdlib/loguru server logging exists."""
@@ -193,8 +203,11 @@ def start_server():
 
         _log_path = os.path.join(_BASE_DIR, 'optilearn.log')
 
-        # Uvicorn uses stdlib logging - attach a file handler so logs survive pythonw
-        _fh = logging.FileHandler(_log_path, mode='w', encoding='utf-8')
+        # Uvicorn uses stdlib logging - attach a file handler so logs survive pythonw.
+        # Start the file empty, then have both writers append: a handler opened with
+        # mode='w' writes at its own offset and overwrites the loguru lines.
+        open(_log_path, 'w', encoding='utf-8').close()
+        _fh = logging.FileHandler(_log_path, mode='a', encoding='utf-8')
         _fh.setFormatter(logging.Formatter('%(asctime)s %(levelname)s %(name)s: %(message)s'))
         for _name in ('uvicorn', 'uvicorn.error', 'uvicorn.access'):
             logging.getLogger(_name).addHandler(_fh)
@@ -246,6 +259,232 @@ def wait_for_server(url: str, timeout: int = 30) -> bool:
     return False
 
 
+# ── First-launch setup: Ollama and the AI model ───────────────────────────────
+# The installer ships everything except Ollama and the Gemma model (several GB),
+# so the first launch checks for both and walks the teacher through getting them.
+
+_OLLAMA_API = "http://127.0.0.1:11434"
+_OLLAMA_SETUP_URL = "https://ollama.com/download/OllamaSetup.exe"
+
+
+def missing_models(installed: list[str], required: list[str]) -> list[str]:
+    """Return the required Ollama models that are not in the installed list."""
+    names = set(installed)
+    return [m for m in required if m not in names and f"{m}:latest" not in names]
+
+
+def _required_models() -> list[str]:
+    from app.core.config import settings as _s
+    return list(dict.fromkeys([_s.OLLAMA_TUTOR_MODEL, _s.OLLAMA_MODEL_FAST]))
+
+
+def _ollama_executables() -> list[str]:
+    import shutil
+    base = os.path.join(os.getenv('LOCALAPPDATA', ''), 'Programs', 'Ollama')
+    found = [p for p in (os.path.join(base, 'ollama app.exe'), os.path.join(base, 'ollama.exe'))
+             if os.path.exists(p)]
+    on_path = shutil.which('ollama')
+    if on_path:
+        found.append(on_path)
+    return found
+
+
+class FirstRunSetup:
+    """State machine behind the setup screen; the page polls state() once a second."""
+
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._state = {'step': 'checking', 'message': '', 'progress': None, 'detail': '', 'models': []}
+
+    def state(self) -> dict:
+        with self._lock:
+            return dict(self._state)
+
+    def _set(self, **changes):
+        with self._lock:
+            self._state.update(changes)
+
+    def _installed_models(self):
+        import httpx
+        try:
+            r = httpx.get(f"{_OLLAMA_API}/api/tags", timeout=3)
+            r.raise_for_status()
+            return [m.get('name', '') for m in r.json().get('models', [])]
+        except Exception:
+            return None
+
+    def _start_ollama(self) -> bool:
+        import subprocess
+        for exe in _ollama_executables():
+            try:
+                args = [exe] if exe.endswith('ollama app.exe') else [exe, 'serve']
+                subprocess.Popen(args, creationflags=_NO_WINDOW, close_fds=True)
+                _desktop_log(f'setup: started Ollama with {args!r}')
+                break
+            except Exception as exc:
+                _desktop_log(f'setup: could not start {exe}: {exc}')
+        else:
+            return False
+        for _ in range(40):
+            if self._installed_models() is not None:
+                return True
+            time.sleep(0.5)
+        return False
+
+    def check(self) -> str:
+        """Work out the current step. May take a few seconds if Ollama has to start."""
+        self._set(step='checking', message='Checking the AI engine...', progress=None, detail='')
+        installed = self._installed_models()
+        if installed is None and _ollama_executables():
+            self._set(message='Starting Ollama...')
+            if self._start_ollama():
+                installed = self._installed_models()
+        if installed is None:
+            self._set(step='need_ollama', message='')
+            return 'need_ollama'
+        missing = missing_models(installed, _required_models())
+        if missing:
+            self._set(step='need_model', models=missing, message='')
+            return 'need_model'
+        self._set(step='ready')
+        return 'ready'
+
+    def install_ollama(self):
+        threading.Thread(target=self._install_ollama, daemon=True, name='OllamaInstall').start()
+
+    def _install_ollama(self):
+        import subprocess
+        import tempfile
+        import httpx
+        target = os.path.join(tempfile.gettempdir(), 'OllamaSetup.exe')
+        try:
+            self._set(step='downloading_ollama', message='Downloading Ollama...', progress=0, detail='')
+            with httpx.stream('GET', _OLLAMA_SETUP_URL, follow_redirects=True, timeout=60) as r:
+                r.raise_for_status()
+                total = int(r.headers.get('content-length') or 0)
+                done = 0
+                with open(target, 'wb') as f:
+                    for chunk in r.iter_bytes(1024 * 256):
+                        f.write(chunk)
+                        done += len(chunk)
+                        self._set(progress=round(done * 100 / total) if total else None,
+                                  detail=f'{done / 1e6:,.0f} of {total / 1e6:,.0f} MB' if total else f'{done / 1e6:,.0f} MB')
+            self._set(step='installing_ollama', message='Installing Ollama...', progress=None, detail='')
+            subprocess.run([target, '/SILENT', '/SUPPRESSMSGBOXES', '/NORESTART'], check=False)
+            self.check()
+        except Exception as exc:
+            _desktop_log(f'setup: Ollama install failed: {exc!r}')
+            self._set(step='error', message='Ollama could not be installed.',
+                      detail='Check the internet connection and try again, or install it from ollama.com.')
+
+    def pull_models(self):
+        threading.Thread(target=self._pull_models, daemon=True, name='OllamaPull').start()
+
+    def _pull_models(self):
+        import json
+        import httpx
+        try:
+            for model in self.state().get('models') or _required_models():
+                self._set(step='pulling', message=f'Downloading the AI model ({model})...', progress=0, detail='')
+                with httpx.stream('POST', f"{_OLLAMA_API}/api/pull", json={'model': model},
+                                  timeout=httpx.Timeout(60, read=600)) as r:
+                    r.raise_for_status()
+                    for line in r.iter_lines():
+                        if not line.strip():
+                            continue
+                        event = json.loads(line)
+                        if event.get('error'):
+                            raise RuntimeError(event['error'])
+                        total, done = event.get('total'), event.get('completed')
+                        if total and done is not None:
+                            self._set(progress=round(done * 100 / total),
+                                      detail=f'{done / 1e9:.1f} of {total / 1e9:.1f} GB')
+            self.check()
+        except Exception as exc:
+            _desktop_log(f'setup: model download failed: {exc!r}')
+            self._set(step='error', message='The AI model download stopped.',
+                      detail='Check the internet connection and press Try again. Finished parts are kept.')
+
+
+_SETUP_HTML = """
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #ffffff;
+           display: flex; align-items: center; justify-content: center; height: 100vh; color: #0f2730; }
+    .card { width: 520px; text-align: center; display: flex; flex-direction: column; gap: 16px; align-items: center; }
+    .logo { width: 96px; height: 96px; border-radius: 20px; overflow: hidden; box-shadow: 0 8px 32px rgba(21,101,192,0.25); }
+    .logo img { width: 100%; height: 100%; display: block; }
+    h1 { font-size: 24px; }
+    p { color: #55707b; font-size: 15px; line-height: 1.5; }
+    .bar { width: 100%; height: 10px; background: rgba(42,141,191,0.15); border-radius: 5px; overflow: hidden; }
+    .fill { height: 100%; width: 0; background: #2a8dbf; transition: width 0.4s; }
+    .detail { font-size: 13px; color: #55707b; min-height: 18px; }
+    button { font: inherit; font-size: 15px; padding: 10px 22px; border-radius: 8px; border: 0; cursor: pointer; }
+    .primary { background: #2a8dbf; color: #fff; }
+    .secondary { background: transparent; color: #2a8dbf; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="logo"><img src="data:image/png;base64,__LOGO__" alt="OptiLearn"></div>
+    <h1 id="title">Setting up OptiLearn</h1>
+    <p id="text"></p>
+    <div class="bar hidden" id="bar"><div class="fill" id="fill"></div></div>
+    <div class="detail" id="detail"></div>
+    <button class="primary hidden" id="action"></button>
+    <button class="secondary" id="skip">Continue without the AI tutor for now</button>
+  </div>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const api = () => window.pywebview.api;
+    const COPY = {
+      checking: ['Setting up OptiLearn', '', null],
+      need_ollama: ['One more program is needed',
+        'OptiLearn uses Ollama, a free program that runs the AI tutor on this laptop. It needs the internet once to download.',
+        ['Install Ollama', 'setup_install_ollama']],
+      downloading_ollama: ['Downloading Ollama', '', null],
+      installing_ollama: ['Installing Ollama', 'This takes a minute or two.', null],
+      need_model: ['Download the AI tutor',
+        'OptiLearn needs the Gemma AI model (about 7 GB). Download it once while you have internet; after that it works offline.',
+        ['Download the AI model', 'setup_pull_models']],
+      pulling: ['Downloading the AI tutor', 'You can keep this window open. Finished parts are kept if the connection drops.', null],
+      error: ['Something stopped the setup', '', ['Try again', 'setup_retry']],
+    };
+    let busy = false;
+    $('skip').onclick = () => api().setup_continue();
+    $('action').onclick = async () => {
+      if (busy) return;
+      busy = true;
+      await api()[$('action').dataset.method]();
+      busy = false;
+    };
+    async function tick() {
+      const s = await api().setup_state();
+      if (s.step === 'ready') { $('title').textContent = 'All set'; await api().setup_continue(); return; }
+      const [title, text, action] = COPY[s.step] || COPY.checking;
+      $('title').textContent = title;
+      $('text').textContent = s.message && !text ? s.message : text;
+      $('detail').textContent = s.detail || '';
+      const showBar = s.progress !== null && s.progress !== undefined;
+      $('bar').classList.toggle('hidden', !showBar);
+      if (showBar) $('fill').style.width = s.progress + '%';
+      $('action').classList.toggle('hidden', !action);
+      if (action) { $('action').textContent = action[0]; $('action').dataset.method = action[1]; }
+      setTimeout(tick, 1000);
+    }
+    if (window.pywebview && window.pywebview.api) tick();
+    else window.addEventListener('pywebviewready', tick);
+  </script>
+</body>
+</html>
+""".replace('__LOGO__', _LOGO_B64)
+
+
 class OptiLearnAPI:
     """API exposed to the web frontend for PyWebView desktop app."""
     
@@ -293,6 +532,32 @@ def _register_start_menu_shortcut(base_dir: str, ico_path: str, vbs_path: str) -
 
 class DesktopAPI:
     """Python methods exposed to the webview via window.pywebview.api.*"""
+
+    def __init__(self):
+        # Underscore names are not exposed to JavaScript by pywebview.
+        self._setup = FirstRunSetup()
+        self._window = None
+        self._app_url = ''
+
+    def setup_state(self) -> dict:
+        return self._setup.state()
+
+    def setup_install_ollama(self) -> bool:
+        self._setup.install_ollama()
+        return True
+
+    def setup_pull_models(self) -> bool:
+        self._setup.pull_models()
+        return True
+
+    def setup_retry(self) -> bool:
+        threading.Thread(target=self._setup.check, daemon=True).start()
+        return True
+
+    def setup_continue(self) -> bool:
+        if self._window is not None and self._app_url:
+            self._window.load_url(self._app_url)
+        return True
 
     def save_file(self, filename: str, base64_data: str) -> dict:
         """Save a base64-encoded file to the user's Downloads folder."""
@@ -343,6 +608,7 @@ def main():
         import ctypes
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID('OptiLearn.App.1.0')
 
+    desktop_api = DesktopAPI()
     window = webview.create_window(
         title='OptiLearn',
         html=_LOADING_HTML,
@@ -352,8 +618,10 @@ def main():
         resizable=True,
         text_select=True,
         zoomable=True,
-        js_api=DesktopAPI(),
+        js_api=desktop_api,
     )
+    desktop_api._window = window
+    desktop_api._app_url = f"{local_url}?desktop=1"
     window.events.shown += lambda: _desktop_log('webview window shown')
     window.events.loaded += lambda: _desktop_log('webview content loaded event fired')
 
@@ -385,8 +653,13 @@ def main():
             ).start()
 
         if wait_for_server(local_url):
-            _desktop_log('HTTP server ready; loading desktop URL')
-            window.load_url(f"{local_url}?desktop=1")
+            step = desktop_api._setup.check()
+            if step == 'ready':
+                _desktop_log('HTTP server ready; loading desktop URL')
+                window.load_url(desktop_api._app_url)
+            else:
+                _desktop_log(f'HTTP server ready; first-launch setup needed ({step})')
+                window.load_html(_SETUP_HTML)
         else:
             _desktop_log('HTTP server readiness timed out before desktop URL load')
             window.load_html("""
