@@ -1,3 +1,4 @@
+import { languageName, t, uiLanguage, uiLocale } from '../i18n'
 /**
  * Grouped language <select> that respects the group field on each language
  * object returned by /api/feature1/languages.
@@ -30,30 +31,35 @@ export default function LanguageSelect({
   format = 'flag',
 }) {
   const common = languages.filter(l => l.group === 'common')
-  const other  = languages.filter(l => l.group === 'other')
+  let other  = languages.filter(l => l.group === 'other')
+  // In Sinhala or Tamil, list the other languages in that language's alphabetical order.
+  if (uiLanguage() !== 'en') {
+    other = [...other].sort((a, b) => languageName(a.code, a.name).localeCompare(languageName(b.code, b.name), uiLocale()))
+  }
   const hasGroups = common.length > 0 || other.length > 0
 
   function label(l) {
-    if (format === 'code') return `${l.code.toUpperCase()} ${l.name}`
-    return l.flag ? `${l.flag} ${l.name}` : l.name
+    const name = languageName(l.code, l.name)
+    if (format === 'code') return `${l.code.toUpperCase()} ${name}`
+    return l.flag ? `${l.flag} ${name}` : name
   }
 
   return (
     <select value={value} onChange={onChange} style={style} disabled={disabled}>
       {includeAutoDetect && (
-        <option value="auto">Auto-detect</option>
+        <option value="auto">{t('Auto-detect')}</option>
       )}
       {hasGroups ? (
         <>
           {common.length > 0 && (
-            <optgroup label="Common languages">
+            <optgroup label={t('Common languages')}>
               {common.map(l => (
                 <option key={l.code} value={l.code}>{label(l)}</option>
               ))}
             </optgroup>
           )}
           {other.length > 0 && (
-            <optgroup label="All languages">
+            <optgroup label={t('All languages')}>
               {other.map(l => (
                 <option key={l.code} value={l.code}>{label(l)}</option>
               ))}

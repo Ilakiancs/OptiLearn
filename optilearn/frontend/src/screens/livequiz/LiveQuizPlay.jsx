@@ -13,6 +13,7 @@ import { submitLiveAnswer, getLiveGameResults, getLiveGameState } from '../../ap
 import { useLiveQuizSocket } from '../../hooks/useLiveQuizSocket'
 import { useAuth } from '../../context/AuthContext'
 import { completeLiveParticipantGame, linkLiveParticipantStudent } from '../../api/client'
+import { t, tn } from '../../i18n'
 
 const CHOICE_STYLES = [
   { bg: 'linear-gradient(135deg, #5a8ff7, #3f73e8)', badge: '#3f73e8', label: 'A' },
@@ -56,7 +57,7 @@ function CountdownRing({ seconds, total }) {
           {seconds}
         </div>
         <div style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-          sec
+          {t('sec')}
         </div>
       </div>
     </div>
@@ -276,7 +277,7 @@ export default function LiveQuizPlay() {
             fontWeight: 800,
             margin: '0 0 12px',
           }}>
-            Removed from Quiz
+            {t('Removed from Quiz')}
           </h2>
           <p style={{
             color: 'var(--text-muted)',
@@ -284,7 +285,7 @@ export default function LiveQuizPlay() {
             lineHeight: 1.6,
             margin: '0 0 28px',
           }}>
-            The teacher has removed you from this quiz. You can join another quiz using a join code.
+            {t('The teacher has removed you from this quiz. You can join another quiz using a join code.')}
           </p>
           <button
             onClick={() => navigate('/')}
@@ -306,7 +307,7 @@ export default function LiveQuizPlay() {
             onMouseLeave={(e) => { e.target.style.transform = 'translateY(0)' }}
           >
             <ArrowLeft size={16} weight="bold" />
-            Go to Home
+            {t('Go to Home')}
           </button>
         </div>
       </div>
@@ -341,7 +342,7 @@ export default function LiveQuizPlay() {
           }}
         >
           <ArrowLeft size={15} weight="bold" />
-          Home
+          {t('Home')}
         </button>
 
         <div style={{ textAlign: 'center', maxWidth: 420 }}>
@@ -360,10 +361,10 @@ export default function LiveQuizPlay() {
               <GameController size={40} weight="fill" color="var(--accent)" />
             </div>
             <h1 style={{ color: 'var(--text)', fontSize: '2.2rem', fontWeight: 900, margin: '0 0 12px', letterSpacing: '-0.02em' }}>
-              Ready to play?
+              {t('Ready to play?')}
             </h1>
             <p style={{ color: 'var(--text-muted)', margin: '0', fontSize: '1rem', lineHeight: 1.6 }}>
-              Waiting for the teacher to start…
+              {t('Waiting for the teacher to start…')}
             </p>
           </div>
 
@@ -377,7 +378,7 @@ export default function LiveQuizPlay() {
             marginBottom: 28,
           }}>
             <div style={{ color: 'var(--text-muted)', fontSize: '0.8rem', marginBottom: 10, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em' }}>
-              You're in as
+              {t("You're in as")}
             </div>
             <div style={{ color: 'var(--accent)', fontSize: '1.9rem', fontWeight: 900, letterSpacing: '0.02em' }}>
               {participant?.nickname || '…'}
@@ -391,7 +392,7 @@ export default function LiveQuizPlay() {
               animation: 'pulse 1.5s infinite',
             }} />
             <span style={{ color: 'var(--text-muted)', fontSize: '0.9rem', fontWeight: 500 }}>
-              {connected ? 'Connected. Waiting' : 'Reconnecting'}
+              {connected ? t('Connected. Waiting') : t('Reconnecting')}
             </span>
           </div>
         </div>
@@ -501,7 +502,7 @@ export default function LiveQuizPlay() {
 
             <div style={{ flex: 1, paddingTop: 8 }}>
               <div style={{ color: 'var(--text-muted)', fontSize: '0.8rem', marginBottom: 14, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                Question {(gameInfo?.current_question_index ?? 0) + 1} of {gameInfo?.question_count ?? '?'}
+              {t('Question {current} of {total}', { current: (gameInfo?.current_question_index ?? 0) + 1, total: gameInfo?.question_count ?? '?' })}
               </div>
               <h2 style={{
                 color: 'var(--text)',
@@ -511,7 +512,7 @@ export default function LiveQuizPlay() {
                 lineHeight: 1.35,
                 letterSpacing: '-0.01em',
               }}>
-                {currentQ?.body || 'Loading question…'}
+                {currentQ?.body || t('Loading question…')}
               </h2>
             </div>
           </div>
@@ -535,7 +536,7 @@ export default function LiveQuizPlay() {
               animation: 'slideUp 0.3s ease',
             }}>
               <CheckCircle size={20} weight="fill" />
-              <span>Answer submitted. Waiting for reveal.</span>
+              <span>{t('Answer submitted. Waiting for reveal.')}</span>
             </div>
           )}
 
@@ -555,7 +556,7 @@ export default function LiveQuizPlay() {
               boxShadow: `0 6px 16px ${myScore > 0 ? 'var(--success)' : 'var(--accent)'}20`,
               animation: 'slideUp 0.3s ease',
             }}>
-              {myScore > 0 ? <><CheckCircle size={20} weight="fill" /><span>Correct! +{myScore} points</span></> : <><span>Keep going.</span></>}
+              {myScore > 0 ? <><CheckCircle size={20} weight="fill" /><span>{t('Correct! +{myScore} points', { myScore })}</span></> : <><span>{t('Keep going.')}</span></>}
             </div>
           )}
 
@@ -684,7 +685,7 @@ export default function LiveQuizPlay() {
               }}
             >
               <ArrowLeft size={16} weight="bold" />
-              Home
+              {t('Home')}
             </button>
           </div>
 
@@ -694,10 +695,10 @@ export default function LiveQuizPlay() {
               <Trophy size={56} weight="fill" color="var(--accent)" />
             </div>
             <h1 style={{ margin: '0 0 8px', fontSize: '2.4rem', fontWeight: 900, color: 'var(--text)', letterSpacing: '-0.02em' }}>
-              Quiz Complete
+              {t('Quiz Complete')}
             </h1>
             <p style={{ color: 'var(--text-muted)', margin: 0, fontSize: '0.95rem', fontWeight: 500 }}>
-              {gameInfo?.quiz_title || 'Live Quiz'} with {leaderboard.length} player{leaderboard.length !== 1 ? 's' : ''}
+              {gameInfo?.quiz_title || t('Live Quiz')}{' '}{tn(leaderboard.length, 'with {count} player', 'with {count} players')}
             </p>
           </div>
 
@@ -714,7 +715,7 @@ export default function LiveQuizPlay() {
               animation: 'slideUp 0.6s ease',
             }}>
               <div style={{ color: 'var(--text-muted)', fontSize: '0.8rem', fontWeight: 800, textTransform: 'uppercase', marginBottom: 12, letterSpacing: '0.07em' }}>
-                Your Result
+                {t('Your Result')}
               </div>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 16, marginBottom: 16 }}>
                 <div style={{
@@ -733,7 +734,7 @@ export default function LiveQuizPlay() {
                 </div>
                 <div>
                   <div style={{ color: 'var(--text)', fontSize: '0.95rem', fontWeight: 600 }}>
-                    #{myRank} {myRank === 1 ? '1st Place' : myRank === 2 ? '2nd Place' : myRank === 3 ? '3rd Place' : `${myRank}th Place`}
+                    #{myRank} {myRank === 1 ? t('1st Place') : myRank === 2 ? t('2nd Place') : myRank === 3 ? t('3rd Place') : t('{rank}th Place', { rank: myRank })}
                   </div>
                   <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginTop: 4 }}>
                     {participant?.nickname}
@@ -750,7 +751,7 @@ export default function LiveQuizPlay() {
               }}>
                 <div>
                   <div style={{ color: 'var(--text-muted)', fontSize: '0.75rem', fontWeight: 700, marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                    Total Score
+                    {t('Total Score')}
                   </div>
                   <div style={{ color: 'var(--text)', fontSize: '1.8rem', fontWeight: 900 }}>
                     {totalScore.toLocaleString()}
@@ -758,7 +759,7 @@ export default function LiveQuizPlay() {
                 </div>
                 <div>
                   <div style={{ color: 'var(--text-muted)', fontSize: '0.75rem', fontWeight: 700, marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                    Correct
+                    {t('Correct')}
                   </div>
                   <div style={{ color: 'var(--text)', fontSize: '1.8rem', fontWeight: 900 }}>
                     {(results?.leaderboard?.find((p) => p.participant_id === participant?.participant_id)?.correct_count || 0)}/{totalQs}
@@ -785,7 +786,7 @@ export default function LiveQuizPlay() {
               letterSpacing: '0.06em',
               textTransform: 'uppercase',
             }}>
-              Leaderboard
+              {t('Leaderboard')}
             </div>
             {leaderboard.slice(0, 10).map((p, i) => {
               const isMe = participant && p.participant_id === participant.participant_id
@@ -819,10 +820,10 @@ export default function LiveQuizPlay() {
                   </div>
                   <div style={{ flex: 1 }}>
                     <div style={{ color: isMe ? 'var(--accent)' : 'var(--text)', fontWeight: isMe ? 800 : 600, fontSize: '0.95rem' }}>
-                      {p.nickname}{isMe && ' (you)'}
+                      {p.nickname}{isMe && t(' (you)')}
                     </div>
                     <div style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>
-                      {p.correct_count}/{totalQs} correct
+                      {t('{correct_count}/{totalQs} correct', { correct_count: p.correct_count, totalQs })}
                     </div>
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
@@ -830,7 +831,7 @@ export default function LiveQuizPlay() {
                       {p.total_score.toLocaleString()}
                     </div>
                     <div style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>
-                      pts
+                      {t('pts')}
                     </div>
                   </div>
                 </div>
@@ -839,7 +840,7 @@ export default function LiveQuizPlay() {
           </div>
 
           <p style={{ textAlign: 'center', color: 'var(--text-muted)', marginTop: 24, fontSize: '0.85rem', fontWeight: 500 }}>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><CheckCircle size={16} weight="fill" color="var(--text-muted)" />Great effort. Keep practicing</span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><CheckCircle size={16} weight="fill" color="var(--text-muted)" />{t('Great effort. Keep practicing')}</span>
           </p>
         </div>
       </div>

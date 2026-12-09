@@ -13,6 +13,7 @@ import {
   Trophy,
 } from '@phosphor-icons/react'
 import { getStudentProgress, getSubjects, listStudentQuizzes } from '../api/client'
+import { levelLabel, t } from '../i18n'
 
 function StatTile({ Icon, label, value, tone }) {
   return (
@@ -39,7 +40,7 @@ function ActionCard({ to, Icon, label, hint }) {
       <div style={{ fontWeight: 700 }}>{label}</div>
       <div style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>{hint}</div>
       <div style={{ color: 'var(--accent)', display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.82rem', fontWeight: 700 }}>
-        <span>Open</span>
+        <span>{t('Open')}</span>
         <ArrowRight size={14} weight="bold" />
       </div>
     </Link>
@@ -67,23 +68,23 @@ export default function StudentHome() {
           <div>
             <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: 6 }}>
               <Sparkle size={14} weight="fill" />
-              Safe learning space
+              {t('Safe learning space')}
             </div>
-            <h1 style={{ margin: '6px 0 4px', fontSize: '1.35rem' }}>{student?.name || 'Student'}</h1>
-            <div style={{ color: 'var(--text-muted)', fontSize: '0.86rem' }}>Follow icons to move through learning areas.</div>
+            <h1 style={{ margin: '6px 0 4px', fontSize: '1.35rem' }}>{student?.name || t('Student')}</h1>
+            <div style={{ color: 'var(--text-muted)', fontSize: '0.86rem' }}>{t('Follow icons to move through learning areas.')}</div>
           </div>
           <Link to={`/session/${studentId}`} className="pill-button primary" style={{ fontWeight: 700 }}>
             <ChatsCircle size={18} weight="duotone" />
-            <span>AI Tutor</span>
+            <span>{t('AI Tutor')}</span>
           </Link>
         </div>
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 12 }}>
-        <StatTile Icon={BookOpen} label="Courses" value={subjects.length} tone="var(--accent-soft)" />
-        <StatTile Icon={ListChecks} label="Assignments" value={quizzes.length} tone="rgba(76, 168, 217, 0.14)" />
-        <StatTile Icon={Gauge} label="Mastery" value={masteryAvg === null ? '—' : `${masteryAvg}%`} tone="rgba(79, 188, 153, 0.16)" />
-        <StatTile Icon={Trophy} label="Level" value={progress?.level || '—'} tone="rgba(111, 168, 243, 0.16)" />
+        <StatTile Icon={BookOpen} label={t('Courses')} value={subjects.length} tone="var(--accent-soft)" />
+        <StatTile Icon={ListChecks} label={t('Assignments')} value={quizzes.length} tone="rgba(76, 168, 217, 0.14)" />
+        <StatTile Icon={Gauge} label={t('Mastery')} value={masteryAvg === null ? '—' : `${masteryAvg}%`} tone="rgba(79, 188, 153, 0.16)" />
+        <StatTile Icon={Trophy} label={t('Level')} value={progress?.level ? levelLabel(progress.level) : '—'} tone="rgba(111, 168, 243, 0.16)" />
       </div>
 
       {/*<div className="tid-banner">
@@ -92,19 +93,19 @@ export default function StudentHome() {
     
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 12 }}>
-        <ActionCard to={`/student/${studentId}/courses`} Icon={BookOpen} label="Courses" hint="Study by topic" />
-        <ActionCard to={`/student/${studentId}/assignments`} Icon={ListChecks} label="Assignments" hint="Practice tasks" />
-        <ActionCard to={`/student/${studentId}/grades`} Icon={ChartBar} label="Results" hint="Track outcomes" />
-        <ActionCard to={`/student/${studentId}/calendar`} Icon={CalendarDots} label="Calendar" hint="See timeline" />
+        <ActionCard to={`/student/${studentId}/courses`} Icon={BookOpen} label={t('Courses')} hint={t('Study by topic')} />
+        <ActionCard to={`/student/${studentId}/assignments`} Icon={ListChecks} label={t('Assignments')} hint={t('Practice tasks')} />
+        <ActionCard to={`/student/${studentId}/grades`} Icon={ChartBar} label={t('Results')} hint={t('Track outcomes')} />
+        <ActionCard to={`/student/${studentId}/calendar`} Icon={CalendarDots} label={t('Calendar')} hint={t('See timeline')} />
       </div>
 
       <div className="surface-card" style={{ padding: 18 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10, fontWeight: 700 }}>
           <Target size={18} weight="duotone" />
-          Current topics
+          {t('Current topics')}
         </div>
         {subjects.length === 0 ? (
-          <div style={{ color: 'var(--text-muted)', fontSize: '0.86rem' }}>No topics yet. Your teacher will add resources soon.</div>
+          <div style={{ color: 'var(--text-muted)', fontSize: '0.86rem' }}>{t('No topics yet. Your teacher will add resources soon.')}</div>
         ) : (
           <div style={{ display: 'grid', gap: 8 }}>
             {subjects.slice(0, 5).map((subject) => (

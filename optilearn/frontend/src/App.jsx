@@ -28,6 +28,7 @@ import LiveQuizPlay from './screens/livequiz/LiveQuizPlay'
 import LiveQuizCodeEntry from './screens/livequiz/LiveQuizCodeEntry'
 import { getTeacherMe } from './api/client'
 import OfflineScreen from './screens/OfflineScreen'
+import { useT } from './i18n'
 
 // Teacher-only screens loaded lazily — never downloaded by students
 const TeacherDashboard = lazy(() => import('./screens/TeacherDashboard'))
@@ -221,6 +222,8 @@ function CanonicalOriginRedirect() {
 }
 
 export default function App() {
+  // Re-render every screen when the interface language changes.
+  useT()
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>

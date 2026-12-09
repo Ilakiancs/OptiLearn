@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { getHealth, getPerformanceDiagnostics } from '../api/client'
+import { t, tk } from '../i18n'
 
 export default function DiagnosticsPanel() {
   const [isMobile, setIsMobile] = useState(() => window.innerWidth < 980)
@@ -28,10 +29,10 @@ export default function DiagnosticsPanel() {
   const summary = diagnostics?.summary || {}
   const readiness = [
     ['Ollama', health?.ollama_ok],
-    ['Database', health?.db_ok],
-    ['ASR', health?.speech?.ready],
-    ['TTS', health?.tts?.ready],
-    ['Embeddings', health?.embedding?.ready],
+    [tk('Database'), health?.db_ok],
+    [tk('Speech recognition'), health?.speech?.ready],
+    [tk('Read aloud'), health?.tts?.ready],
+    [tk('Embeddings'), health?.embedding?.ready],
   ]
 
   return (
@@ -39,9 +40,9 @@ export default function DiagnosticsPanel() {
       <div style={{ maxWidth: 1080, margin: '0 auto', display: 'grid', gap: isMobile ? 14 : 18 }}>
         <section style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
           <div>
-            <h1 style={{ margin: 0, fontSize: isMobile ? '1.2rem' : '1.32rem', color: 'var(--color-text)' }}>System Diagnostics</h1>
+            <h1 style={{ margin: 0, fontSize: isMobile ? '1.2rem' : '1.32rem', color: 'var(--color-text)' }}>{t('System Diagnostics')}</h1>
             <p style={{ margin: '5px 0 0', color: 'var(--color-text-muted)', fontSize: isMobile ? '0.85rem' : '0.9rem' }}>
-              Live lanes, cached artifacts, and offline asset readiness.
+              {t('Live lanes, cached artifacts, and offline asset readiness.')}
             </p>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'repeat(2, minmax(0, 1fr))' : 'repeat(5, auto)', gap: 8, width: isMobile ? '100%' : 'auto' }}>
@@ -56,33 +57,33 @@ export default function DiagnosticsPanel() {
                 fontWeight: 700,
                 textAlign: 'center',
               }}>
-                {label}: {ok ? 'Ready' : 'Check'}
+                {t(label)}: {ok ? t('Ready') : t('Check')}
               </span>
             ))}
           </div>
         </section>
 
         <section style={{ display: 'grid', gridTemplateColumns: isMobile ? 'repeat(2, minmax(0, 1fr))' : 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
-          <MetricTile label="Recent AI Calls" value={summary.recent_count ?? 0} />
-          <MetricTile label="Active Calls" value={summary.active_count ?? 0} />
-          <MetricTile label="P50 Latency" value={summary.p50_latency_ms ? `${summary.p50_latency_ms} ms` : '--'} />
-          <MetricTile label="P95 Latency" value={summary.p95_latency_ms ? `${summary.p95_latency_ms} ms` : '--'} />
+          <MetricTile label={t('Recent AI Calls')} value={summary.recent_count ?? 0} />
+          <MetricTile label={t('Active Calls')} value={summary.active_count ?? 0} />
+          <MetricTile label={t('P50 Latency')} value={summary.p50_latency_ms ? `${summary.p50_latency_ms} ms` : '--'} />
+          <MetricTile label={t('P95 Latency')} value={summary.p95_latency_ms ? `${summary.p95_latency_ms} ms` : '--'} />
         </section>
 
         <section style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(auto-fit, minmax(260px, 1fr))', gap: 14 }}>
           {Object.entries(lanes).map(([lane, data]) => (
             <div key={lane} style={panelStyle}>
               <h2 style={titleStyle}>{lane.replaceAll('_', ' ')}</h2>
-              <div style={rowStyle}><span>Active</span><strong>{data.active ?? 0}/{data.limit ?? 1}</strong></div>
-              <div style={rowStyle}><span>Completed</span><strong>{data.completed ?? 0}</strong></div>
-              <div style={rowStyle}><span>Timeouts</span><strong>{data.timed_out ?? 0}</strong></div>
-              <div style={rowStyle}><span>Timeout policy</span><strong>{data.timeout_seconds ?? '--'}s</strong></div>
+              <div style={rowStyle}><span>{t('Active')}</span><strong>{data.active ?? 0}/{data.limit ?? 1}</strong></div>
+              <div style={rowStyle}><span>{t('Completed')}</span><strong>{data.completed ?? 0}</strong></div>
+              <div style={rowStyle}><span>{t('Timeouts')}</span><strong>{data.timed_out ?? 0}</strong></div>
+              <div style={rowStyle}><span>{t('Timeout policy')}</span><strong>{data.timeout_seconds ?? '--'}s</strong></div>
             </div>
           ))}
         </section>
 
         <section style={panelStyle}>
-          <h2 style={titleStyle}>Recent AI Events</h2>
+          <h2 style={titleStyle}>{t('Recent AI Events')}</h2>
           {isMobile ? (
             <div style={{ display: 'grid', gap: 10 }}>
               {recent.slice(0, 12).map(event => (
@@ -92,24 +93,24 @@ export default function DiagnosticsPanel() {
                     <span style={{ color: 'var(--color-text-muted)', fontSize: '0.8rem' }}>{event.status}</span>
                   </div>
                   <div style={{ display: 'grid', gap: 6, color: 'var(--color-text-muted)', fontSize: '0.82rem' }}>
-                    <div>Lane: <strong style={{ color: 'var(--color-text)' }}>{event.lane}</strong></div>
-                    <div>Cache: <strong style={{ color: 'var(--color-text)' }}>{event.cache_status}</strong></div>
-                    <div>TTFE: <strong style={{ color: 'var(--color-text)' }}>{event.time_to_first_event_ms ?? '--'}</strong></div>
-                    <div>Latency: <strong style={{ color: 'var(--color-text)' }}>{event.total_latency_ms ?? '--'}</strong></div>
-                    <div>Input: <strong style={{ color: 'var(--color-text)' }}>{event.input_size}</strong></div>
-                    <div>Output: <strong style={{ color: 'var(--color-text)' }}>{event.output_size}</strong></div>
+                    <div>{t('Lane:')}{' '}<strong style={{ color: 'var(--color-text)' }}>{event.lane}</strong></div>
+                    <div>{t('Cache:')}{' '}<strong style={{ color: 'var(--color-text)' }}>{event.cache_status}</strong></div>
+                    <div>{t('TTFE:')}{' '}<strong style={{ color: 'var(--color-text)' }}>{event.time_to_first_event_ms ?? '--'}</strong></div>
+                    <div>{t('Latency:')}{' '}<strong style={{ color: 'var(--color-text)' }}>{event.total_latency_ms ?? '--'}</strong></div>
+                    <div>{t('Input:')}{' '}<strong style={{ color: 'var(--color-text)' }}>{event.input_size}</strong></div>
+                    <div>{t('Output:')}{' '}<strong style={{ color: 'var(--color-text)' }}>{event.output_size}</strong></div>
                   </div>
                 </div>
               ))}
-              {recent.length === 0 && <div style={{ color: 'var(--color-text-muted)', textAlign: 'center', padding: '8px 0' }}>No AI telemetry yet.</div>}
+              {recent.length === 0 && <div style={{ color: 'var(--color-text-muted)', textAlign: 'center', padding: '8px 0' }}>{t('No AI telemetry yet.')}</div>}
             </div>
           ) : (
             <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 760 }}>
               <thead>
                 <tr>
-                  {['Feature', 'Lane', 'Cache', 'TTFE', 'Latency', 'Input', 'Output', 'Status'].map(h => (
-                    <th key={h} style={thStyle}>{h}</th>
+                  {[tk('Feature'), tk('Lane'), tk('Cache'), 'TTFE', tk('Latency'), tk('Input'), tk('Output'), tk('Status')].map(h => (
+                    <th key={h} style={thStyle}>{t(h)}</th>
                   ))}
                 </tr>
               </thead>
@@ -127,7 +128,7 @@ export default function DiagnosticsPanel() {
                   </tr>
                 ))}
                 {recent.length === 0 && (
-                  <tr><td style={{ ...tdStyle, textAlign: 'center' }} colSpan={8}>No AI telemetry yet.</td></tr>
+                  <tr><td style={{ ...tdStyle, textAlign: 'center' }} colSpan={8}>{t('No AI telemetry yet.')}</td></tr>
                 )}
               </tbody>
               </table>
@@ -136,7 +137,7 @@ export default function DiagnosticsPanel() {
         </section>
 
         <section style={panelStyle}>
-          <h2 style={titleStyle}>Background Jobs</h2>
+          <h2 style={titleStyle}>{t('Background Jobs')}</h2>
           <div style={{ display: 'grid', gap: 8 }}>
             {jobs.slice(0, 12).map(job => (
               <div key={job.id} style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr auto', gap: 10, alignItems: isMobile ? 'start' : 'center', borderTop: '1px solid var(--border)', paddingTop: 8 }}>
@@ -144,7 +145,7 @@ export default function DiagnosticsPanel() {
                 <span style={{ color: 'var(--color-text-muted)', fontSize: '0.82rem' }}>{job.status} | {job.progress}%</span>
               </div>
             ))}
-            {jobs.length === 0 && <span style={{ color: 'var(--color-text-muted)' }}>No background jobs tracked yet.</span>}
+            {jobs.length === 0 && <span style={{ color: 'var(--color-text-muted)' }}>{t('No background jobs tracked yet.')}</span>}
           </div>
         </section>
       </div>

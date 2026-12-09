@@ -2,6 +2,7 @@ import { Link, useOutletContext } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, ChartBar, RocketLaunch, Trophy } from '@phosphor-icons/react'
 import { getStudentProgress } from '../api/client'
+import { t } from '../i18n'
 
 export default function StudentProgressPage() {
   const { studentId } = useOutletContext()
@@ -18,10 +19,10 @@ export default function StudentProgressPage() {
       <div className="surface-card" style={{ padding: 16 }}>
         <h1 style={{ margin: 0, display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: '1.2rem' }}>
           <Trophy size={22} weight="duotone" />
-          <span>Progress</span>
+          <span>{t('Progress')}</span>
         </h1>
         <div style={{ marginTop: 8, color: 'var(--text-muted)', fontSize: '0.84rem' }}>
-          This view helps you notice growth and next steps.
+          {t('This view helps you notice growth and next steps.')}
         </div>
       </div>
 
@@ -30,15 +31,15 @@ export default function StudentProgressPage() {
           <RocketLaunch size={24} weight="duotone" />
         </span>
         <div style={{ marginTop: 8, fontSize: '2rem', fontWeight: 800 }}>{isLoading ? '…' : `${overall}%`}</div>
-        <div style={{ color: 'var(--text-muted)', fontSize: '0.84rem' }}>Overall mastery</div>
+        <div style={{ color: 'var(--text-muted)', fontSize: '0.84rem' }}>{t('Overall mastery')}</div>
       </div>
 
       <div className="surface-card" style={{ padding: 16, display: 'grid', gap: 10 }}>
-        <div style={{ fontWeight: 700 }}>Topics</div>
+        <div style={{ fontWeight: 700 }}>{t('Topics')}</div>
         {isLoading ? (
-          <div style={{ color: 'var(--text-muted)' }}>Loading…</div>
+          <div style={{ color: 'var(--text-muted)' }}>{t('Loading…')}</div>
         ) : mastery.length === 0 ? (
-          <div style={{ color: 'var(--text-muted)' }}>No topic progress yet.</div>
+          <div style={{ color: 'var(--text-muted)' }}>{t('No topic progress yet.')}</div>
         ) : (
           mastery
             .slice()
@@ -63,11 +64,11 @@ export default function StudentProgressPage() {
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <Link to={`/student/${studentId}/grades`} className="pill-button">
           <ChartBar size={16} weight="duotone" />
-          <span>Detailed results</span>
+          <span>{t('Detailed results')}</span>
         </Link>
         <Link to={`/student/${studentId}`} className="pill-button">
           <ArrowLeft size={16} weight="duotone" />
-          <span>Back home</span>
+          <span>{t('Back home')}</span>
         </Link>
       </div>
     </section>

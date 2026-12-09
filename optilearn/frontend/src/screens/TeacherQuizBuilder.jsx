@@ -5,6 +5,9 @@ import { createTeacherQuiz, listTeacherQuizzes, listStudents, createLiveGame } f
 import { CheckCircle, ClipboardText, HourglassHigh, RocketLaunch } from '@phosphor-icons/react'
 import SubjectComboInput from '../components/SubjectComboInput'
 import { showAlert } from '../components/AppDialog'
+import { t, tk, tn } from '../i18n'
+
+const SUBJECT_REQUIRED = tk('Subject is required. Choose an existing subject or press Add to confirm a new one.')
 
 const BLANK_QUESTION = { question: '', options: ['', '', '', ''], correct_answer: '', explanation: '' }
 
@@ -21,10 +24,10 @@ function QuestionForm({ q, idx, onChange, onRemove }) {
       borderRadius: 'var(--radius-md)', padding: '16px', marginBottom: 16,
     }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 10 }}>
-        <span style={{ fontWeight: 600, fontSize: '0.9rem' }}>Question {idx + 1}</span>
+        <span style={{ fontWeight: 600, fontSize: '0.9rem' }}>{t('Question {n}', { n: idx + 1 })}</span>
         {idx > 0 && (
           <button onClick={onRemove} style={{ background: 'none', border: 'none', color: 'var(--color-danger)', cursor: 'pointer', fontSize: '0.85rem' }}>
-            Remove
+            {t('Remove')}
           </button>
         )}
       </div>
@@ -32,7 +35,7 @@ function QuestionForm({ q, idx, onChange, onRemove }) {
       <textarea
         value={q.question}
         onChange={e => onChange({ ...q, question: e.target.value })}
-        placeholder="Question text"
+        placeholder={t('Question text')}
         rows={2}
         style={{
           width: '100%', padding: '8px 12px', borderRadius: 'var(--radius-md)',
@@ -42,7 +45,7 @@ function QuestionForm({ q, idx, onChange, onRemove }) {
       />
 
       <div style={{ marginBottom: 10 }}>
-        <div style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)', marginBottom: 6 }}>Answer options (mark the correct one)</div>
+        <div style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)', marginBottom: 6 }}>{t('Answer options (mark the correct one)')}</div>
         {q.options.map((opt, oi) => (
           <div key={oi} style={{ display: 'flex', gap: 8, marginBottom: 6, alignItems: 'center' }}>
             <input
@@ -51,12 +54,12 @@ function QuestionForm({ q, idx, onChange, onRemove }) {
               checked={q.correct_answer === opt && opt !== ''}
               onChange={() => onChange({ ...q, correct_answer: opt })}
               style={{ flexShrink: 0, width: 18, height: 18, cursor: 'pointer' }}
-              title="Mark as correct answer"
+              title={t('Mark as correct answer')}
             />
             <input
               value={opt}
               onChange={e => updateOption(oi, e.target.value)}
-              placeholder={`Option ${oi + 1}`}
+              placeholder={t('Option {n}', { n: oi + 1 })}
               style={{
                 flex: 1, padding: '7px 11px', borderRadius: 'var(--radius-md)',
                 border: `1px solid ${q.correct_answer === opt && opt !== '' ? 'var(--color-success)' : 'var(--color-border)'}`,
@@ -67,17 +70,17 @@ function QuestionForm({ q, idx, onChange, onRemove }) {
         ))}
         {q.correct_answer && (
           <div style={{ fontSize: '0.78rem', color: 'var(--color-success)', marginTop: 4 }}>
-            Correct: "{q.correct_answer}"
+            {t('Correct: "{correct_answer}"', { correct_answer: q.correct_answer })}
           </div>
         )}
       </div>
 
       <div>
-        <div style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)', marginBottom: 4 }}>Hint / explanation (shown after answering)</div>
+        <div style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)', marginBottom: 4 }}>{t('Hint / explanation (shown after answering)')}</div>
         <input
           value={q.explanation}
           onChange={e => onChange({ ...q, explanation: e.target.value })}
-          placeholder="e.g. A fraction shows part of a whole. Let's look at this again together."
+          placeholder={t("e.g. A fraction shows part of a whole. Let's look at this again together.")}
           style={{
             width: '100%', padding: '7px 11px', borderRadius: 'var(--radius-md)',
             border: '1px solid var(--color-border)', background: 'var(--color-surface)',
@@ -96,10 +99,10 @@ function QuizPreview({ title, subject, questions }) {
       background: 'var(--color-surface-2)', border: '1px solid var(--color-border)',
       borderRadius: 'var(--radius-lg)', padding: '20px 16px',
     }}>
-      <div style={{ fontWeight: 700, marginBottom: 4 }}>{title || '(Untitled quiz)'}</div>
+      <div style={{ fontWeight: 700, marginBottom: 4 }}>{title || t('(Untitled quiz)')}</div>
       {subject && <div style={{ color: 'var(--color-text-muted)', fontSize: '0.85rem', marginBottom: 12 }}>{subject}</div>}
       {valid.length === 0 ? (
-        <p style={{ color: 'var(--color-text-hint)', fontSize: '0.85rem' }}>Add at least one complete question to preview.</p>
+        <p style={{ color: 'var(--color-text-hint)', fontSize: '0.85rem' }}>{t('Add at least one complete question to preview.')}</p>
       ) : valid.map((q, i) => (
         <div key={i} style={{ marginBottom: 14 }}>
           <div style={{ fontSize: '0.9rem', fontWeight: 600, marginBottom: 6 }}>{i + 1}. {q.question}</div>
@@ -187,12 +190,12 @@ export default function TeacherQuizBuilder({ embedded = false }) {
 
   function handleSubmit(e) {
     e.preventDefault()
-    if (!title.trim()) { setError('Title is required.'); return }
-    if (!subject.trim()) { setError('Subject is required. Choose an existing subject or press Add to confirm a new one.'); return }
+    if (!title.trim()) { setError(t('Title is required.')); return }
+    if (!subject.trim()) { setError(t(SUBJECT_REQUIRED)); return }
 
     const valid = questions.filter(q => q.question.trim() && q.correct_answer && q.options.filter(o => o.trim()).length >= 2)
     if (valid.length === 0) {
-      setError('At least one complete question is required. Each question needs text, at least 2 options, and a correct answer marked.')
+      setError(t('At least one complete question is required. Each question needs text, at least 2 options, and a correct answer marked.'))
       return
     }
 
@@ -213,7 +216,7 @@ export default function TeacherQuizBuilder({ embedded = false }) {
       const result = await createLiveGame(quizId)
       navigate(`/teacher/live-quiz/${result.game_id}`)
     } catch (err) {
-      showAlert(err.message || 'Could not create live game.')
+      showAlert(err.message || t('Could not create live game.'))
     } finally {
       setLaunchingId(null)
     }
@@ -231,7 +234,7 @@ export default function TeacherQuizBuilder({ embedded = false }) {
     <>
       {!embedded && (
         <header style={{ padding: '14px 20px', borderBottom: '1px solid var(--color-border)', background: 'var(--color-surface)', display: 'flex', alignItems: 'center', gap: 12 }}>
-          <span style={{ fontWeight: 700, fontSize: '1.05rem' }}>Quiz Builder</span>
+          <span style={{ fontWeight: 700, fontSize: '1.05rem' }}>{t('Quiz Builder')}</span>
         </header>
       )}
 
@@ -239,7 +242,7 @@ export default function TeacherQuizBuilder({ embedded = false }) {
         {embedded && (
           <section style={{ gridColumn: '1 / -1', display: 'flex', alignItems: 'center', gap: 10 }}>
             <ClipboardText size={24} weight="duotone" color="var(--color-text)" />
-            <h1 style={{ margin: 0, fontSize: '1.3rem', color: 'var(--color-text)' }}>Quiz Builder</h1>
+            <h1 style={{ margin: 0, fontSize: '1.3rem', color: 'var(--color-text)' }}>{t('Quiz Builder')}</h1>
           </section>
         )}
 
@@ -247,34 +250,34 @@ export default function TeacherQuizBuilder({ embedded = false }) {
           {/* Builder form */}
           <section style={card}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-              <h2 style={{ ...sectionHead, marginBottom: 0 }}>New Quiz</h2>
+              <h2 style={{ ...sectionHead, marginBottom: 0 }}>{t('New Quiz')}</h2>
               <button
                 onClick={() => setShowPreview(p => !p)}
                 style={{ padding: '6px 16px', background: 'transparent', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-md)', color: 'var(--color-text-muted)', cursor: 'pointer', fontSize: '0.85rem' }}
               >
-                {showPreview ? 'Hide preview' : 'Preview'}
+                {showPreview ? t('Hide preview') : t('Preview')}
               </button>
             </div>
 
             <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
               <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', color: 'var(--color-text-muted)', marginBottom: 6 }}>Quiz title *</label>
-                <input style={inputStyle} value={title} onChange={e => setTitle(e.target.value)} placeholder="e.g. Fractions Check-in" required />
+                <label style={{ display: 'block', fontSize: '0.85rem', color: 'var(--color-text-muted)', marginBottom: 6 }}>{t('Quiz title *')}</label>
+                <input style={inputStyle} value={title} onChange={e => setTitle(e.target.value)} placeholder={t('e.g. Fractions Check-in')} required />
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', color: 'var(--color-text-muted)', marginBottom: 6 }}>Subject *</label>
-                <SubjectComboInput value={subject} onChange={setSubject} required error={error.startsWith('Subject') ? error : ''} />
+                <label style={{ display: 'block', fontSize: '0.85rem', color: 'var(--color-text-muted)', marginBottom: 6 }}>{t('Subject *')}</label>
+                <SubjectComboInput value={subject} onChange={setSubject} required error={error === t(SUBJECT_REQUIRED) ? error : ''} />
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', color: 'var(--color-text-muted)', marginBottom: 6 }}>Assign to</label>
+                <label style={{ display: 'block', fontSize: '0.85rem', color: 'var(--color-text-muted)', marginBottom: 6 }}>{t('Assign to')}</label>
                 <select
                   value={assignedTo}
                   onChange={e => setAssignedTo(e.target.value)}
                   style={{ ...inputStyle, cursor: 'pointer' }}
                 >
-                  <option value="all">All students</option>
+                  <option value="all">{t('All students')}</option>
                   {(students || []).map(s => (
                     <option key={s.id} value={s.id}>{s.name}</option>
                   ))}
@@ -282,7 +285,7 @@ export default function TeacherQuizBuilder({ embedded = false }) {
               </div>
 
               <div>
-                <div style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)', marginBottom: 12 }}>Questions</div>
+                <div style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)', marginBottom: 12 }}>{t('Questions')}</div>
                 {questions.map((q, idx) => (
                   <QuestionForm
                     key={idx}
@@ -301,12 +304,12 @@ export default function TeacherQuizBuilder({ embedded = false }) {
                     color: 'var(--color-primary)', cursor: 'pointer', fontSize: '0.9rem', width: '100%',
                   }}
                 >
-                  + Add Question
+                  {t('+ Add Question')}
                 </button>
               </div>
 
               {error && <p style={{ color: 'var(--color-danger)', margin: 0, fontSize: '0.9rem' }}>{error}</p>}
-              {mutation.isSuccess && <p style={{ color: '#4ade80', margin: 0, fontSize: '0.9rem' }}>Quiz saved and assigned.</p>}
+              {mutation.isSuccess && <p style={{ color: '#4ade80', margin: 0, fontSize: '0.9rem' }}>{t('Quiz saved and assigned.')}</p>}
 
               <button
                 type="submit"
@@ -318,7 +321,7 @@ export default function TeacherQuizBuilder({ embedded = false }) {
                   fontSize: '1rem', fontWeight: 600, cursor: mutation.isPending ? 'default' : 'pointer',
                 }}
               >
-                {mutation.isPending ? 'Saving…' : 'Save Quiz'}
+                {mutation.isPending ? t('Saving…') : t('Save Quiz')}
               </button>
             </form>
           </section>
@@ -326,20 +329,20 @@ export default function TeacherQuizBuilder({ embedded = false }) {
           {/* Existing quizzes list */}
           <section style={card}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: 16 }}>
-              <h2 style={{ ...sectionHead, marginBottom: 0 }}>Saved Quizzes</h2>
+              <h2 style={{ ...sectionHead, marginBottom: 0 }}>{t('Saved Quizzes')}</h2>
               <input
                 value={quizSearch}
                 onChange={(e) => setQuizSearch(e.target.value)}
-                placeholder="Search title or teacher..."
+                placeholder={t('Search title or teacher...')}
                 style={{ ...inputStyle, maxWidth: 320, minHeight: 42, fontSize: '0.9rem' }}
               />
             </div>
             {isLoading ? (
-              <p style={{ color: 'var(--color-text-muted)' }}>Loading…</p>
+              <p style={{ color: 'var(--color-text-muted)' }}>{t('Loading…')}</p>
             ) : !quizzes?.length ? (
-              <p style={{ color: 'var(--color-text-hint)' }}>No quizzes yet.</p>
+              <p style={{ color: 'var(--color-text-hint)' }}>{t('No quizzes yet.')}</p>
             ) : filteredQuizzes.length === 0 ? (
-              <p style={{ color: 'var(--color-text-hint)' }}>No quizzes match your search.</p>
+              <p style={{ color: 'var(--color-text-hint)' }}>{t('No quizzes match your search.')}</p>
             ) : filteredQuizzes.map((q, i) => (
               <div key={q.id} style={{
                 display: 'flex', gap: 12, alignItems: 'center',
@@ -349,14 +352,14 @@ export default function TeacherQuizBuilder({ embedded = false }) {
                 <div style={{ flex: 1, minWidth: 120 }}>
                   <div style={{ fontWeight: 600 }}>{q.title}</div>
                   <div style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>
-                    {q.subject || '—'} · {q.question_count} question{q.question_count !== 1 ? 's' : ''} · Created by {q.created_by_username || q.created_by_display_name || '-'}
+                    {q.subject || '—'}{' · '}{tn(q.question_count, '{count} question', '{count} questions')}{' · '}{t('Created by {name}', { name: q.created_by_username || q.created_by_display_name || '-' })}
                   </div>
                 </div>
               <span style={{
                   padding: '2px 8px', borderRadius: 'var(--radius-sm)', fontSize: '0.78rem',
                   background: 'var(--color-surface-2)', color: 'var(--color-text-muted)',
                 }}>
-                  {q.assigned_to === 'all' ? 'All students' : `Student: ${q.assigned_to.slice(0, 8)}…`}
+                  {q.assigned_to === 'all' ? t('All students') : t('Student: {id}…', { id: q.assigned_to.slice(0, 8) })}
                 </span>
                 <button
                   id={`launch-live-quiz-${q.id}`}
@@ -382,7 +385,7 @@ export default function TeacherQuizBuilder({ embedded = false }) {
                     gap: 8,
                   }}
                 >
-                  {launchingId === q.id ? <><HourglassHigh size={16} weight="bold" /><span>Launching…</span></> : <><RocketLaunch size={16} weight="bold" /><span>Launch Live Quiz</span></>}
+                  {launchingId === q.id ? <><HourglassHigh size={16} weight="bold" /><span>{t('Launching…')}</span></> : <><RocketLaunch size={16} weight="bold" /><span>{t('Launch Live Quiz')}</span></>}
                 </button>
               </div>
             ))}
@@ -393,9 +396,9 @@ export default function TeacherQuizBuilder({ embedded = false }) {
         {showPreview && (
           <div>
             <div style={{ ...card, position: 'sticky', top: 20 }}>
-              <h2 style={sectionHead}>Preview</h2>
+              <h2 style={sectionHead}>{t('Preview')}</h2>
               <p style={{ color: 'var(--color-text-muted)', fontSize: '0.8rem', marginBottom: 12 }}>
-                This is how the quiz will appear to students. Correct answers are highlighted in green.
+                {t('This is how the quiz will appear to students. Correct answers are highlighted in green.')}
               </p>
               <QuizPreview title={title} subject={subject} questions={questions} />
             </div>

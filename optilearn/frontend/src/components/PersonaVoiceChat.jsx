@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { ArrowSquareOut, PhoneDisconnect, X } from '@phosphor-icons/react'
 import { PersonaAvatarIcon } from '../utils/personaIcons'
+import { t } from '../i18n'
 
 export default function PersonaVoiceChat({ callData, onClose }) {
   const { call_url, persona } = callData
@@ -45,12 +46,12 @@ export default function PersonaVoiceChat({ callData, onClose }) {
         </div>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontWeight: 700, fontSize: '0.92rem' }}>{persona.name}</div>
-          <div style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>AI Learning Companion · Live</div>
+          <div style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>{t('AI Learning Companion · Live')}</div>
         </div>
         <button
           type="button"
           onClick={onClose}
-          aria-label="End call"
+          aria-label={t('End call')}
           style={{
             background: 'none', border: 'none', cursor: 'pointer',
             color: 'var(--text-muted)', display: 'flex', padding: 4,
@@ -77,10 +78,10 @@ export default function PersonaVoiceChat({ callData, onClose }) {
         </div>
         <div style={{ textAlign: 'center' }}>
           <div style={{ fontWeight: 700, fontSize: '0.95rem', marginBottom: 4 }}>
-            {persona.name} is ready
+            {t('{name} is ready', { name: persona.name })}
           </div>
           <div style={{ color: 'var(--text-muted)', fontSize: '0.8rem', lineHeight: 1.4 }}>
-            Your call opened in a new tab. Come back here when you're done.
+            {t("Your call opened in a new tab. Come back here when you're done.")}
           </div>
         </div>
         <a
@@ -96,7 +97,7 @@ export default function PersonaVoiceChat({ callData, onClose }) {
           }}
         >
           <ArrowSquareOut size={14} weight="bold" />
-          Reopen tab
+          {t('Reopen tab')}
         </a>
       </div>
 
@@ -119,7 +120,7 @@ export default function PersonaVoiceChat({ callData, onClose }) {
           }}
         >
           <PhoneDisconnect size={16} weight="fill" />
-          End call
+          {t('End call')}
         </button>
       </div>
     </div>

@@ -1,6 +1,7 @@
 import { CheckCircle, ImageSquare } from '@phosphor-icons/react'
 import FormattedText from './FormattedText'
 import LoadingDots from './LoadingDots'
+import { t } from '../i18n'
 
 const cursorStyle = `
 @keyframes blink {
@@ -58,7 +59,7 @@ export default function ChatMessage({ role, content, isStreaming, attachment }) 
               fontWeight: 700,
             }}>
               <ImageSquare size={17} weight="duotone" />
-              <span>{attachment.label || 'Image attached'}</span>
+              <span>{attachment.label || t('Image attached')}</span>
               {isUser && <CheckCircle size={16} weight="fill" />}
             </div>
           )}

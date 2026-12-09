@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { levelLabel, t } from '../i18n'
 
 function masteryColor(value) {
   if (value === null || value === undefined) return 'var(--color-border)'
@@ -8,7 +9,7 @@ function masteryColor(value) {
 }
 
 function masteryLevel(value) {
-  if (value === null || value === undefined) return 'no data'
+  if (value === null || value === undefined) return t('no data')
   if (value < 0.45) return 'beginner'
   if (value < 0.75) return 'intermediate'
   return 'advanced'
@@ -29,7 +30,7 @@ export default function TopicHeatmap({ students }) {
   if (topics.length === 0) {
     return (
       <p style={{ color: 'var(--color-text-hint)', fontSize: '0.9rem' }}>
-        No topic data yet.
+        {t('No topic data yet.')}
       </p>
     )
   }
@@ -108,13 +109,13 @@ export default function TopicHeatmap({ students }) {
                   key={topic}
                   onMouseEnter={e => setTooltip({
                     x: e.clientX, y: e.clientY,
-                    text: `${s.name} — ${topic}: ${val !== null ? Math.round(val * 100) + '%' : 'no data'} (${masteryLevel(val)})`
+                    text: `${s.name} — ${topic}: ${val !== null ? Math.round(val * 100) + '%' : t('no data')} (${levelLabel(masteryLevel(val))})`
                   })}
                   onMouseLeave={() => setTooltip(null)}
                   onClick={e => setTooltip(
                     tooltip ? null : {
                       x: e.clientX, y: e.clientY,
-                      text: `${s.name} — ${topic}: ${val !== null ? Math.round(val * 100) + '%' : 'no data'} (${masteryLevel(val)})`
+                      text: `${s.name} — ${topic}: ${val !== null ? Math.round(val * 100) + '%' : t('no data')} (${levelLabel(masteryLevel(val))})`
                     }
                   )}
                   style={{

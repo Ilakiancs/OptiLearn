@@ -81,7 +81,7 @@ body,
 }
 
 body {
-  font-family: 'Atkinson Hyperlegible', 'Segoe UI', Tahoma, sans-serif;
+  font-family: 'Atkinson Hyperlegible', 'Segoe UI', Tahoma, 'Nirmala UI', 'Noto Sans Sinhala', 'Noto Sans Tamil', 'Iskoola Pota', 'Latha', sans-serif;
   background-color: var(--bg);
   color: var(--text);
   line-height: 1.45;
@@ -119,7 +119,20 @@ body {
 
 /* When the UI font is set to OpenDyslexia, prefer that font for the whole app */
 :root[data-font='opendyslexia'] body {
-  font-family: 'OpenDyslexic', 'Atkinson Hyperlegible', 'Segoe UI', Tahoma, sans-serif;
+  font-family: 'OpenDyslexic', 'Atkinson Hyperlegible', 'Segoe UI', Tahoma, 'Nirmala UI', 'Noto Sans Sinhala', 'Noto Sans Tamil', 'Iskoola Pota', 'Latha', sans-serif;
+}
+
+/* Sinhala and Tamil letters are drawn larger than Latin at the same size, and their vowel
+   signs need more room above and below the line. Scale the whole interface down a little
+   for those languages; English keeps the browser's own size. */
+:root:lang(si),
+:root:lang(ta) {
+  font-size: 92%;
+}
+
+:root:lang(si) body,
+:root:lang(ta) body {
+  line-height: 1.6;
 }
 
 .app-shell {

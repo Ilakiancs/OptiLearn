@@ -1,3 +1,5 @@
+import { levelLabel } from '../i18n'
+
 const LEVEL_STYLES = {
   beginner: { background: '#1e3a5f', color: '#60a5fa' },
   intermediate: { background: '#3b2e0a', color: '#fbbf24' },
@@ -16,7 +18,7 @@ export default function MasteryBadge({ level }) {
       textTransform: 'capitalize',
       display: 'inline-block',
     }}>
-      {level}
+      {levelLabel(level)}
     </span>
   )
 }

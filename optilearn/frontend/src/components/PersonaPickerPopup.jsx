@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Users, X, Waveform } from '@phosphor-icons/react'
 import { getPersonas } from '../api/client'
 import { PERSONA_ICON_KEYS, PersonaAvatarIcon } from '../utils/personaIcons'
+import { t } from '../i18n'
 
 export default function PersonaPickerPopup({ onSelect, onDismiss }) {
   const [personas, setPersonas] = useState([])
@@ -44,7 +45,7 @@ export default function PersonaPickerPopup({ onSelect, onDismiss }) {
         <button
           type="button"
           onClick={onDismiss}
-          aria-label="Close"
+          aria-label={t('Close')}
           style={{
             position: 'absolute', top: 14, right: 14,
             background: 'none', border: 'none',
@@ -58,15 +59,15 @@ export default function PersonaPickerPopup({ onSelect, onDismiss }) {
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
           <Waveform size={24} weight="duotone" color="var(--accent)" />
-          <span style={{ fontWeight: 800, fontSize: '1.12rem' }}>Talk with a learning companion</span>
+          <span style={{ fontWeight: 800, fontSize: '1.12rem' }}>{t('Talk with a learning companion')}</span>
         </div>
         <p style={{ color: 'var(--text-muted)', fontSize: '0.88rem', marginBottom: 20, lineHeight: 1.5 }}>
-          Choose someone to talk with. They will listen, explain, and help you learn — in your language.
+          {t('Choose someone to talk with. They will listen, explain, and help you learn — in your language.')}
         </p>
 
         {loading ? (
           <div style={{ display: 'flex', justifyContent: 'center', padding: 32, color: 'var(--text-muted)' }}>
-            Loading companions…
+            {t('Loading companions…')}
           </div>
         ) : (
           <div style={{
@@ -95,7 +96,7 @@ export default function PersonaPickerPopup({ onSelect, onDismiss }) {
           fontSize: '0.82rem', color: 'var(--text-muted)',
         }}>
           <Users size={16} weight="duotone" />
-          <span>Your conversation is private and never shared with anyone.</span>
+          <span>{t('Your conversation is private and never shared with anyone.')}</span>
         </div>
       </div>
     </div>

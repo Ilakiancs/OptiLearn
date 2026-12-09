@@ -8,6 +8,8 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, GameController, HourglassHigh, WarningCircle } from '@phosphor-icons/react'
 import { findGameByCode } from '../../api/client'
+import { t, tj } from '../../i18n'
+import UiLanguageSwitch from '../../components/UiLanguageSwitch'
 
 export default function LiveQuizCodeEntry() {
   const navigate = useNavigate()
@@ -28,7 +30,7 @@ export default function LiveQuizCodeEntry() {
     e.preventDefault()
     const clean = code.replace(/\s/g, '')
     if (clean.length !== 6) {
-      setError('Please enter the full 6-digit code.')
+      setError(t('Please enter the full 6-digit code.'))
       return
     }
     setLoading(true)
@@ -37,7 +39,7 @@ export default function LiveQuizCodeEntry() {
       const result = await findGameByCode(clean)
       navigate(`/live-quiz/join/${result.game_id}`)
     } catch (err) {
-      setError(err.message || 'Game not found. Check the code and continue.')
+      setError(err.message || t('Game not found. Check the code and continue.'))
       setLoading(false)
     }
   }
@@ -70,8 +72,10 @@ export default function LiveQuizCodeEntry() {
         }}
       >
         <ArrowLeft size={15} weight="bold" />
-        Back
+        {t('Back')}
       </button>
+
+      <UiLanguageSwitch compact style={{ position: 'absolute', top: 20, right: 20 }} />
 
       <div style={{ width: '100%', maxWidth: 420, textAlign: 'center' }}>
         <div style={{ marginBottom: 32 }}>
@@ -96,7 +100,7 @@ export default function LiveQuizCodeEntry() {
             margin: '0 0 10px',
             letterSpacing: '-0.03em',
           }}>
-            Join a Quiz
+            {t('Join a Quiz')}
           </h1>
           <p style={{
             color: 'var(--text-muted)',
@@ -104,8 +108,7 @@ export default function LiveQuizCodeEntry() {
             fontSize: '1rem',
             lineHeight: 1.5,
           }}>
-            Ask your teacher for the <strong style={{ color: 'var(--text)' }}>6-digit PIN</strong><br />
-            and enter it below
+            {tj('Ask your teacher for the {pin} and enter it below', { pin: <strong style={{ color: 'var(--text)' }}>{t('6-digit PIN')}</strong> })}
           </p>
         </div>
 
@@ -210,7 +213,7 @@ export default function LiveQuizCodeEntry() {
               gap: 8,
             }}
           >
-            {loading ? <><HourglassHigh size={18} weight="bold" /><span>Finding game…</span></> : <><ArrowRight size={18} weight="bold" /><span>Enter Game</span></>}
+            {loading ? <><HourglassHigh size={18} weight="bold" /><span>{t('Finding game…')}</span></> : <><ArrowRight size={18} weight="bold" /><span>{t('Enter Game')}</span></>}
           </button>
         </form>
 
@@ -220,8 +223,8 @@ export default function LiveQuizCodeEntry() {
           fontSize: '0.82rem',
           lineHeight: 1.6,
         }}>
-          The PIN is shown on your teacher's screen.<br />
-          No account needed.
+          {t("The PIN is shown on your teacher's screen.")}<br />
+          {t('No account needed.')}
         </p>
       </div>
     </div>

@@ -25,6 +25,7 @@ import { feature1, saveBlobAsPdf } from '../api/client'
 import LanguageSelect from '../components/LanguageSelect'
 import FormattedText, { normalizeOutputText } from '../components/FormattedText'
 import Spinner from '../components/Spinner'
+import { formatDate, languageName, t } from '../i18n'
 // -- Section --
 const C = {
   primary: 'var(--accent)',
@@ -221,7 +222,7 @@ export default function TranslateLearn() {
       setAppState('translated')
       setMainPanel('translate')
     } catch (err) {
-      setError(err.message || 'Saved session could not be opened.')
+      setError(err.message || t('Saved session could not be opened.'))
     } finally {
       isCancelledRef.current = false
       setOpeningSession(null)
@@ -311,7 +312,7 @@ export default function TranslateLearn() {
       setAppState('translating')
       await startTranslation(result, targetLanguage)
     } catch (err) {
-      setError(err.message || 'Upload needs another try. Please check the file or text.')
+      setError(err.message || t('Upload needs another try. Please check the file or text.'))
       setAppState('idle')
     } finally {
       uploadInFlightRef.current = false
@@ -348,7 +349,7 @@ export default function TranslateLearn() {
             }
             setTranslationProgress(prev => ({ ...prev, current: event.page }))
           } else if (event.type === 'error') {
-            setError(event.message || 'Translation needs another pass. Check your API key quota and continue.')
+            setError(event.message || t('Translation needs another pass. Check your API key quota and continue.'))
           }
         },
         () => {
@@ -361,7 +362,7 @@ export default function TranslateLearn() {
             setTimeout(loadPastSessions, 900)
             startExplanation(mat, lang)
           } else {
-            setError(prev => prev || 'Translation returned no content. Please check your input and continue.')
+            setError(prev => prev || t('Translation returned no content. Please check your input and continue.'))
             setAppState('idle')
           }
         }
@@ -370,7 +371,7 @@ export default function TranslateLearn() {
       if (isCancelledRef.current || activeTranslationRef.current !== run) return
       activeTranslationRef.current = null
       setIsStreaming(false)
-      setError(err.message || 'Translation needs another try.')
+      setError(err.message || t('Translation needs another try.'))
       setAppState('idle')
     }
   }
@@ -395,7 +396,7 @@ export default function TranslateLearn() {
               return next
             })
           } else if (event.type === 'error') {
-            setError(event.message || 'Explanation needs another try.')
+            setError(event.message || t('Explanation needs another try.'))
           }
         },
         async () => {
@@ -423,7 +424,7 @@ export default function TranslateLearn() {
         return next
       })
       setIsStreaming(false)
-      setError(err.message || 'Explanation needs another try.')
+      setError(err.message || t('Explanation needs another try.'))
     }
   }
 
@@ -470,7 +471,7 @@ export default function TranslateLearn() {
         return next
       })
       setIsStreaming(false)
-      setError(err.message || 'Question needs another try.')
+      setError(err.message || t('Question needs another try.'))
     }
   }
 // -- Section --
@@ -500,20 +501,18 @@ export default function TranslateLearn() {
 
   const translatedText = translatedPages[currentPage] || ''
   const pageCount      = material?.page_count || 1
-  const langName       = (code) => languages.find(l => l.code === code)?.name || code
+  const langName       = (code) => languageName(code, languages.find(l => l.code === code)?.name || code)
   const detectedSourceLanguage = detectedLang && detectedLang !== 'unknown' ? detectedLang : null
   const sourceReadLanguage = (sourceLanguage !== 'auto' ? sourceLanguage : null) || detectedSourceLanguage || student?.language || 'en'
   const hasQuestions   = tutorHistory.some(e => e.type === 'question')
 
   function sessionDateLabel(value) {
-    if (!value) return 'Saved'
-    const date = new Date(value)
-    if (Number.isNaN(date.getTime())) return 'Saved'
-    return date.toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+    if (!value) return t('Saved')
+    return formatDate(value, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) || t('Saved')
   }
 
   function sessionPreview(session) {
-    return (session.translated_preview || session.tutor_preview || session.preview || 'Translated learning material')
+    return (session.translated_preview || session.tutor_preview || session.preview || t('Translated learning material'))
       .replace(/\s+/g, ' ')
       .trim()
   }
@@ -634,7 +633,7 @@ export default function TranslateLearn() {
       <button
         onClick={e => { e.stopPropagation(); speakText(text, language, panelName) }}
         disabled={!text || text.trim().length === 0}
-        title={isPlaying ? 'Stop' : 'Read aloud'}
+        title={isPlaying ? t('Stop') : t('Read aloud')}
         style={{ background: 'transparent', border: 'none', cursor: text ? 'pointer' : 'default', color: isPlaying ? C.primary : C.textSecondary, padding: 4, borderRadius: 6, display: 'flex', alignItems: 'center', opacity: text ? 1 : 0.4, flexShrink: 0 }}>
         {isPlaying ? <StopCircle size={size} /> : <Volume2 size={size} />}
       </button>
@@ -659,7 +658,7 @@ export default function TranslateLearn() {
     try {
       const response = await fetch(`/api/feature1/materials/${material.material_id}/export?${params}`)
       if (!response.ok) {
-        let message = 'The PDF could not be downloaded. Please continue in a moment.'
+        let message = t('The PDF could not be downloaded. Please continue in a moment.')
         try {
           const body = await response.json()
           message = body.detail || body.message || message
@@ -671,12 +670,12 @@ export default function TranslateLearn() {
       const blob = await response.blob()
       const filename = filenameFromDisposition(response.headers.get('Content-Disposition'))
       const result = await saveBlobAsPdf(blob, filename)
-      const msg = result?.path ? `Saved to Downloads` : 'PDF saved'
-      setPdfToast({ ok: true, msg: result?.ok === false ? 'Could not save the PDF. Please continue in a moment.' : msg })
+      const msg = result?.path ? t('Saved to Downloads') : t('PDF saved')
+      setPdfToast({ ok: true, msg: result?.ok === false ? t('Could not save the PDF. Please continue in a moment.') : msg })
       setTimeout(() => setPdfToast(null), 4000)
     } catch (e) {
       console.error('PDF export error:', e)
-      setPdfToast({ ok: false, msg: 'Could not save the PDF. Please continue in a moment.' })
+      setPdfToast({ ok: false, msg: t('Could not save the PDF. Please continue in a moment.') })
       setTimeout(() => setPdfToast(null), 4000)
     } finally {
       pdfDownloadRef.current = false
@@ -692,7 +691,7 @@ export default function TranslateLearn() {
         <div style={{ padding: '7px 10px', display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0, borderBottom: `1px solid ${C.border}` }}>
           <FileText size={13} color={C.primary} />
           <span style={{ fontSize: 11, fontWeight: 600, color: C.textPrimary, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {material ? (material.type === 'text' ? 'Text input' : 'Uploaded file') : 'No file'}
+            {material ? (material.type === 'text' ? t('Text input') : t('Uploaded file')) : t('No file')}
           </span>
           {(appState === 'uploading' || appState === 'translating') && <Spinner size={12} color={C.primary} />}
           <TTSButton panelName="upload" text={pasteText || material?.preview || ''} language={sourceReadLanguage} small />
@@ -701,10 +700,10 @@ export default function TranslateLearn() {
         {material ? (
           fileType === 'pdf' && fileObjectURL ? (
             <div style={{ overflow: 'hidden', height: '100%', width: '100%' }}>
-              <iframe src={fileObjectURL} title="Uploaded document" style={{ transform: 'scale(0.35)', transformOrigin: 'top left', width: '285%', height: '285%', border: 'none', pointerEvents: 'none' }} />
+              <iframe src={fileObjectURL} title={t('Uploaded document')} style={{ transform: 'scale(0.35)', transformOrigin: 'top left', width: '285%', height: '285%', border: 'none', pointerEvents: 'none' }} />
             </div>
           ) : fileType === 'image' && fileObjectURL ? (
-            <img src={fileObjectURL} alt="Uploaded material" style={{ width: '100%', objectFit: 'cover', flex: 1, minHeight: 0 }} />
+            <img src={fileObjectURL} alt={t('Uploaded material')} style={{ width: '100%', objectFit: 'cover', flex: 1, minHeight: 0 }} />
           ) : (
             <div style={{ flex: 1, overflowY: 'auto', padding: 8, fontSize: 12, color: C.textSecondary, lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>
               {pasteText || material.preview || ''}
@@ -712,7 +711,7 @@ export default function TranslateLearn() {
           )
         ) : (
           <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <span style={{ fontSize: 11, color: C.textSecondary }}>No file uploaded yet</span>
+            <span style={{ fontSize: 11, color: C.textSecondary }}>{t('No file uploaded yet')}</span>
           </div>
         )}
       </div>
@@ -723,24 +722,24 @@ export default function TranslateLearn() {
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 20, flexWrap: 'wrap' }}>
           <BookOpen size={22} color={C.primary} />
           <Globe size={18} color={C.primary} />
-          <span style={{ fontSize: 17, fontWeight: 700, color: C.textPrimary }}>Translate and Learn</span>
+          <span style={{ fontSize: 17, fontWeight: 700, color: C.textPrimary }}>{t('Translate and Learn')}</span>
           {material && <TTSButton panelName="upload" text={pasteText || material?.preview || ''} language={sourceReadLanguage} />}
           <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
             {pasteMode && (
               <button onClick={() => setPasteMode(false)}
                 style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '5px 10px', borderRadius: 8, border: `1px solid ${C.border}`, background: C.surface, color: C.textSecondary, cursor: 'pointer', fontSize: 12, fontWeight: 600 }}>
-                <ChevronLeft size={14} /> File upload
+                <ChevronLeft size={14} />{' '}{t('File upload')}
               </button>
             )}
             {(material || pasteMode || appState !== 'idle') && (
-              <button onClick={handleReset} title="Start over"
+              <button onClick={handleReset} title={t('Start over')}
                 style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '5px 10px', borderRadius: 8, border: `1px solid ${C.border}`, background: C.surface, color: C.textSecondary, cursor: 'pointer', fontSize: 12, fontWeight: 600 }}>
-                <RotateCcw size={14} /> Start over
+                <RotateCcw size={14} />{' '}{t('Start over')}
               </button>
             )}
           {e4bAvailable && (
             <div style={{ display: 'flex', background: C.surfaceAlt, border: `1px solid ${C.border}`, borderRadius: 20, padding: 3, gap: 2 }}>
-              {[{ key: 'fast', label: 'Fast', icon: <Zap size={12} /> }, { key: 'deep', label: 'Deep', icon: <Sparkles size={12} /> }].map(({ key, label, icon }) => (
+              {[{ key: 'fast', label: t('Fast'), icon: <Zap size={12} /> }, { key: 'deep', label: t('Deep'), icon: <Sparkles size={12} /> }].map(({ key, label, icon }) => (
                 <button key={key} onClick={() => setModelPreference(key)}
                   style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '4px 12px', borderRadius: 16, border: 'none', cursor: 'pointer', fontSize: 12, fontWeight: 600, background: modelPreference === key ? C.primary : 'transparent', color: modelPreference === key ? '#fff' : C.textSecondary, transition: 'all 0.15s' }}>
                   {icon}{label}
@@ -753,7 +752,7 @@ export default function TranslateLearn() {
 
         <div style={{ display: 'flex', gap: 10, marginBottom: 16, flexWrap: 'wrap' }}>
           <div style={{ flex: 1, minWidth: 140 }}>
-            <label style={{ fontSize: 12, color: C.textSecondary, display: 'block', marginBottom: 4 }}>Material language:</label>
+            <label style={{ fontSize: 12, color: C.textSecondary, display: 'block', marginBottom: 4 }}>{t('Material language:')}</label>
             <LanguageSelect
               languages={languages}
               value={sourceLanguage}
@@ -764,7 +763,7 @@ export default function TranslateLearn() {
             />
           </div>
           <div style={{ flex: 1, minWidth: 140 }}>
-            <label style={{ fontSize: 12, color: C.textSecondary, display: 'block', marginBottom: 4 }}>Translate to:</label>
+            <label style={{ fontSize: 12, color: C.textSecondary, display: 'block', marginBottom: 4 }}>{t('Translate to:')}</label>
             <LanguageSelect
               languages={languages}
               value={targetLanguage}
@@ -783,9 +782,9 @@ export default function TranslateLearn() {
 
         {!pasteMode ? (
           fileObjectURL && fileType === 'pdf' ? (
-            <iframe src={fileObjectURL} width="100%" height="100%" style={{ border: 'none', borderRadius: 8, minHeight: 400, flex: 1, marginBottom: 14, display: 'block' }} title="Uploaded document" />
+            <iframe src={fileObjectURL} width="100%" height="100%" style={{ border: 'none', borderRadius: 8, minHeight: 400, flex: 1, marginBottom: 14, display: 'block' }} title={t('Uploaded document')} />
           ) : fileObjectURL && fileType === 'image' ? (
-            <img src={fileObjectURL} alt="Uploaded material" style={{ width: '100%', height: '100%', objectFit: 'contain', borderRadius: 8, maxHeight: 600, flex: 1, marginBottom: 14, display: 'block' }} />
+            <img src={fileObjectURL} alt={t('Uploaded material')} style={{ width: '100%', height: '100%', objectFit: 'contain', borderRadius: 8, maxHeight: 600, flex: 1, marginBottom: 14, display: 'block' }} />
           ) : (
           <div onDragOver={onDragOver} onDragLeave={onDragLeave} onDrop={onDrop}
             style={{ flex: 1, border: `2px ${isDragging ? 'solid' : 'dashed'} ${isDragging ? C.primary : C.border}`, background: isDragging ? C.primaryLight : C.surfaceAlt, borderRadius: 12, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12, transition: 'all 0.15s', marginBottom: 14, minHeight: 140 }}>
@@ -794,18 +793,18 @@ export default function TranslateLearn() {
                 <Spinner size={36} color={C.primary} />
                 <span style={{ fontSize: 14, color: C.textSecondary }}>
                   {appState === 'uploading'
-                    ? 'Uploading...'
+                    ? t('Uploading...')
                     : translationProgress.total > 1
-                      ? `Translating page ${translationProgress.current + 1} of ${translationProgress.total}...`
-                      : 'Translating - this may take a moment...'}
+                      ? t('Translating page {current} of {total}...', { current: translationProgress.current + 1, total: translationProgress.total })
+                      : t('Translating - this may take a moment...')}
                 </span>
               </>
             ) : (
               <>
                 <Upload size={36} color={C.textSecondary} />
                 <div style={{ textAlign: 'center' }}>
-                  <div style={{ fontWeight: 600, color: C.textPrimary, fontSize: 15 }}>Drop a PDF, photo, or paste text</div>
-                  <div style={{ color: C.textSecondary, fontSize: 13, marginTop: 4 }}>Supports PDF, JPG, PNG</div>
+                  <div style={{ fontWeight: 600, color: C.textPrimary, fontSize: 15 }}>{t('Drop a PDF, photo, or paste text')}</div>
+                  <div style={{ color: C.textSecondary, fontSize: 13, marginTop: 4 }}>{t('Supports PDF, JPG, PNG')}</div>
                 </div>
               </>
             )}
@@ -813,11 +812,11 @@ export default function TranslateLearn() {
           )
         ) : (
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column', marginBottom: 14 }}>
-            <textarea value={pasteText} onChange={e => setPasteText(e.target.value)} placeholder="Paste or type your learning material here"
+            <textarea value={pasteText} onChange={e => setPasteText(e.target.value)} placeholder={t('Paste or type your learning material here')}
               style={{ flex: 1, resize: 'none', border: `1px solid ${C.border}`, borderRadius: 12, padding: 14, fontSize: 14, color: C.textPrimary, background: C.surfaceAlt, lineHeight: 1.6, minHeight: 120, boxSizing: 'border-box' }} />
-            <div style={{ textAlign: 'right', fontSize: 11, color: C.textSecondary, marginTop: 4 }}>{pasteText.length} chars</div>
+            <div style={{ textAlign: 'right', fontSize: 11, color: C.textSecondary, marginTop: 4 }}>{t('{pasteTextCount} chars', { pasteTextCount: pasteText.length })}</div>
             {pasteText.trim().length > 0 && (
-              <button onClick={() => { setFileType('text'); handleUpload(null) }} style={{ width: '100%', height: 44, borderRadius: 8, background: C.primary, color: '#fff', border: 'none', fontWeight: 600, fontSize: 15, cursor: 'pointer', marginTop: 8 }}>Translate</button>
+              <button onClick={() => { setFileType('text'); handleUpload(null) }} style={{ width: '100%', height: 44, borderRadius: 8, background: C.primary, color: '#fff', border: 'none', fontWeight: 600, fontSize: 15, cursor: 'pointer', marginTop: 8 }}>{t('Translate')}</button>
             )}
           </div>
         )}
@@ -826,8 +825,8 @@ export default function TranslateLearn() {
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: C.surfaceAlt, border: `1px solid ${C.border}`, borderRadius: 20, padding: '4px 12px', fontSize: 13, marginBottom: 12, color: C.textPrimary }}>
             <CheckCircle2 size={14} color={C.accentGreen} />
             {sourceLanguage !== 'auto'
-              ? `Source: ${langName(sourceLanguage)}`
-              : `Auto-detected: ${langName(detectedSourceLanguage)}`}
+              ? t('Source: {language}', { language: langName(sourceLanguage) })
+              : t('Auto-detected: {language}', { language: langName(detectedSourceLanguage) })}
           </div>
         )}
 
@@ -835,7 +834,7 @@ export default function TranslateLearn() {
           <div style={{ flexShrink: 0, marginBottom: 12, border: `1px solid ${C.border}`, borderRadius: 10, background: C.surface, overflow: 'hidden' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 7, padding: '8px 10px', borderBottom: `1px solid ${C.border}` }}>
               <Clock3 size={14} color={C.primary} />
-              <span style={{ fontSize: 13, fontWeight: 700, color: C.textPrimary, flex: 1 }}>Recent translations</span>
+              <span style={{ fontSize: 13, fontWeight: 700, color: C.textPrimary, flex: 1 }}>{t('Recent translations')}</span>
               {sessionsLoading && <Spinner size={13} color={C.primary} />}
             </div>
             <div style={{ maxHeight: 132, overflowY: 'auto', padding: 8, display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -864,11 +863,11 @@ export default function TranslateLearn() {
           <div style={{ display: 'flex', gap: 10 }}>
             <button onClick={() => fileInputRef.current?.click()} disabled={appState === 'uploading' || appState === 'translating'}
               style={{ flex: 1, padding: '10px 0', borderRadius: 8, border: `1px solid ${C.border}`, background: C.surface, color: C.textPrimary, fontWeight: 600, fontSize: 14, cursor: 'pointer' }}>
-              Upload File
+              {t('Upload File')}
             </button>
             <button onClick={() => setPasteMode(true)}
               style={{ flex: 1, padding: '10px 0', borderRadius: 8, border: `1px solid ${C.border}`, background: C.surface, color: C.textPrimary, fontWeight: 600, fontSize: 14, cursor: 'pointer' }}>
-              Paste Text
+              {t('Paste Text')}
             </button>
           </div>
         ) : null}
@@ -884,11 +883,11 @@ export default function TranslateLearn() {
       <div style={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden' }}>
         <div style={{ padding: '7px 10px', display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0, borderBottom: `1px solid ${C.border}` }}>
           <Languages size={13} color={C.primary} />
-          <span style={{ fontSize: 11, fontWeight: 600, color: C.textPrimary, flex: 1 }}>Translation</span>
+          <span style={{ fontSize: 11, fontWeight: 600, color: C.textPrimary, flex: 1 }}>{t('Translation')}</span>
           {pageCount > 1 && <span style={{ fontSize: 10, background: C.primaryLight, color: C.primary, borderRadius: 10, padding: '1px 5px' }}>{currentPage}/{pageCount}</span>}
           {appState === 'translating' && <Spinner size={12} color={C.primary} />}
           <TTSButton panelName="translate" text={translatedText} language={targetLanguage} small />
-          {translatedText && <button onClick={e => { e.stopPropagation(); downloadTranslation() }} disabled={isDownloadingPdf} title={isDownloadingPdf ? 'Preparing PDF' : 'Save PDF'} style={{ background: 'transparent', border: 'none', cursor: isDownloadingPdf ? 'default' : 'pointer', color: isDownloadingPdf ? C.primary : C.textSecondary, padding: 4, display: 'flex', alignItems: 'center', flexShrink: 0, opacity: isDownloadingPdf ? 0.8 : 1 }}>{isDownloadingPdf ? <Spinner size={14} color={C.primary} /> : <Download size={14} />}</button>}
+          {translatedText && <button onClick={e => { e.stopPropagation(); downloadTranslation() }} disabled={isDownloadingPdf} title={isDownloadingPdf ? t('Preparing PDF') : t('Save PDF')} style={{ background: 'transparent', border: 'none', cursor: isDownloadingPdf ? 'default' : 'pointer', color: isDownloadingPdf ? C.primary : C.textSecondary, padding: 4, display: 'flex', alignItems: 'center', flexShrink: 0, opacity: isDownloadingPdf ? 0.8 : 1 }}>{isDownloadingPdf ? <Spinner size={14} color={C.primary} /> : <Download size={14} />}</button>}
           <Maximize2 size={12} color={C.textSecondary} style={{ flexShrink: 0 }} />
         </div>
         {translatedText ? (
@@ -898,7 +897,7 @@ export default function TranslateLearn() {
         ) : (
           <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 8 }}>
             <span style={{ fontSize: 11, color: C.textSecondary, textAlign: 'center' }}>
-              {appState === 'translating' ? 'Translating...' : 'Translation will appear here'}
+              {appState === 'translating' ? t('Translating...') : t('Translation will appear here')}
             </span>
           </div>
         )}
@@ -909,15 +908,15 @@ export default function TranslateLearn() {
       <div style={{ padding: 24, display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12, flexShrink: 0 }}>
           <Languages size={18} color={C.primary} />
-          <span style={{ fontSize: 14, color: C.textSecondary }}>{detectedSourceLanguage ? langName(detectedSourceLanguage) : 'Source'}</span>
+          <span style={{ fontSize: 14, color: C.textSecondary }}>{detectedSourceLanguage ? langName(detectedSourceLanguage) : t('Source')}</span>
           <ArrowRight size={14} color={C.textSecondary} />
           <span style={{ fontSize: 14, fontWeight: 600, color: C.textPrimary }}>{langName(targetLanguage)}</span>
           {appState === 'translating' && <Spinner size={15} color={C.primary} />}
           <TTSButton panelName="translate" text={translatedText} language={targetLanguage} />
           {translatedText && (
-            <button onClick={downloadTranslation} disabled={isDownloadingPdf} title={isDownloadingPdf ? 'Preparing PDF' : 'Save PDF'}
+            <button onClick={downloadTranslation} disabled={isDownloadingPdf} title={isDownloadingPdf ? t('Preparing PDF') : t('Save PDF')}
               style={{ display: 'flex', alignItems: 'center', gap: 5, background: 'transparent', border: `1px solid ${C.border}`, borderRadius: 8, padding: '4px 10px', fontSize: 13, color: isDownloadingPdf ? C.primary : C.textSecondary, cursor: isDownloadingPdf ? 'default' : 'pointer', opacity: isDownloadingPdf ? 0.8 : 1 }}>
-              {isDownloadingPdf ? <Spinner size={14} color={C.primary} /> : <Download size={14} />} {isDownloadingPdf ? 'Preparing' : 'Save PDF'}
+              {isDownloadingPdf ? <Spinner size={14} color={C.primary} /> : <Download size={14} />} {isDownloadingPdf ? t('Preparing') : t('Save PDF')}
             </button>
           )}
         </div>
@@ -926,7 +925,7 @@ export default function TranslateLearn() {
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12, flexShrink: 0 }}>
             <button onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1}
               style={{ background: 'none', border: `1px solid ${C.border}`, borderRadius: 6, padding: '4px 8px', cursor: 'pointer' }}><ChevronLeft size={14} /></button>
-            <span style={{ fontSize: 13, color: C.textSecondary }}>Page {currentPage} of {pageCount}</span>
+            <span style={{ fontSize: 13, color: C.textSecondary }}>{t('Page {currentPage} of {pageCount}', { currentPage, pageCount })}</span>
             <button onClick={() => setCurrentPage(p => Math.min(pageCount, p + 1))} disabled={currentPage === pageCount}
               style={{ background: 'none', border: `1px solid ${C.border}`, borderRadius: 6, padding: '4px 8px', cursor: 'pointer' }}><ChevronRight size={14} /></button>
           </div>
@@ -944,15 +943,15 @@ export default function TranslateLearn() {
             </div>
           ) : (
             <div style={{ color: C.textSecondary, fontSize: 14, textAlign: 'center', marginTop: 40 }}>
-              {appState === 'idle' ? 'Upload a document to see the translation here.' : 'Translation will appear here...'}
+              {appState === 'idle' ? t('Upload a document to see the translation here.') : t('Translation will appear here...')}
             </div>
           )}
         </div>
 
         {tooltipPos && highlightedText && (
-          <div onClick={() => { setTooltipPos(null); handleAsk(`Explain: "${highlightedText}"`, highlightedText) }}
+          <div onClick={() => { setTooltipPos(null); handleAsk(t('Explain: "{text}"', { text: highlightedText }), highlightedText) }}
             style={{ position: 'fixed', top: tooltipPos.top, left: tooltipPos.left, background: C.primary, color: '#fff', padding: '6px 12px', borderRadius: 8, fontSize: 13, cursor: 'pointer', zIndex: 9999, display: 'flex', alignItems: 'center', gap: 6, boxShadow: '0 2px 8px rgba(0,0,0,0.2)' }}>
-            <Zap size={13} /> Learn More
+            <Zap size={13} />{' '}{t('Learn More')}
           </div>
         )}
       </div>
@@ -967,7 +966,7 @@ export default function TranslateLearn() {
       <div style={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden' }}>
         <div style={{ padding: '7px 10px', display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0, borderBottom: `1px solid ${C.border}` }}>
           <Sparkles size={13} color={C.primary} />
-          <span style={{ fontSize: 11, fontWeight: 600, color: C.textPrimary, flex: 1 }}>AI Tutor</span>
+          <span style={{ fontSize: 11, fontWeight: 600, color: C.textPrimary, flex: 1 }}>{t('AI Tutor')}</span>
           {anyStreaming && <Spinner size={12} color={C.primary} />}
           <TTSButton panelName="explain" text={[...tutorHistory].reverse().find(e => e.type === 'summary' || e.type === 'answer')?.content || ''} language={targetLanguage} small />
           <Maximize2 size={12} color={C.textSecondary} style={{ flexShrink: 0 }} />
@@ -998,7 +997,7 @@ export default function TranslateLearn() {
           </div>
         ) : (
           <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 8 }}>
-            <span style={{ fontSize: 11, color: C.textSecondary, textAlign: 'center' }}>AI Tutor will explain your material here</span>
+            <span style={{ fontSize: 11, color: C.textSecondary, textAlign: 'center' }}>{t('AI Tutor will explain your material here')}</span>
           </div>
         )}
 
@@ -1008,7 +1007,7 @@ export default function TranslateLearn() {
           <input value={searchQuery} onChange={e => setSearchQuery(e.target.value)}
             onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter' && searchQuery.trim()) { setMainPanel('explain'); handleAsk(searchQuery, null) } }}
             onClick={e => e.stopPropagation()}
-            placeholder="Ask anything..."
+            placeholder={t('Ask anything...')}
             style={{ flex: 1, border: 'none', outline: 'none', fontSize: 13, color: C.textPrimary, background: 'transparent' }} />
           <button onClick={e => { e.stopPropagation(); if (searchQuery.trim()) { setMainPanel('explain'); handleAsk(searchQuery, null) } }}
             style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 2, display: 'flex' }}>
@@ -1022,7 +1021,7 @@ export default function TranslateLearn() {
       <div style={{ padding: 24, display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 16, flexShrink: 0 }}>
           <Sparkles size={18} color={C.primary} />
-          <span style={{ fontSize: 17, fontWeight: 700, color: C.textPrimary }}>AI Tutor</span>
+          <span style={{ fontSize: 17, fontWeight: 700, color: C.textPrimary }}>{t('AI Tutor')}</span>
           <TTSButton panelName="explain" text={[...tutorHistory].reverse().find(e => e.type === 'summary' || e.type === 'answer')?.content || ''} language={targetLanguage} />
           {hasQuestions && (
             <button onClick={() => {
@@ -1033,7 +1032,7 @@ export default function TranslateLearn() {
                 startExplanation(material, targetLanguage)
               }
             }} style={{ marginLeft: 'auto', background: 'none', border: 'none', color: C.primary, cursor: 'pointer', fontSize: 13 }}>
-              Back to overview
+              {t('Back to overview')}
             </button>
           )}
         </div>
@@ -1041,7 +1040,7 @@ export default function TranslateLearn() {
         <div ref={historyScrollRef} style={{ flex: 1, overflowY: 'auto', marginBottom: 12 }}>
           {tutorHistory.length === 0 ? (
             <div style={{ color: C.textSecondary, fontSize: 14, textAlign: 'center', marginTop: 40 }}>
-              {appState === 'idle' ? 'Upload and translate a document first.' : 'Explanation will appear here after translation...'}
+              {appState === 'idle' ? t('Upload and translate a document first.') : t('Explanation will appear here after translation...')}
             </div>
           ) : (
             tutorHistory.map((entry, i) => {
@@ -1084,7 +1083,7 @@ export default function TranslateLearn() {
           <Search size={16} color={C.textSecondary} />
           <input ref={searchInputRef} value={searchQuery} onChange={e => setSearchQuery(e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter') handleAsk(searchQuery, null) }}
-            placeholder="Ask anything about this material..."
+            placeholder={t('Ask anything about this material...')}
             style={{ flex: 1, border: 'none', outline: 'none', fontSize: 14, color: C.textPrimary, background: 'transparent' }} />
           <button onClick={() => handleAsk(searchQuery, null)} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 4 }}>
             <ArrowRight size={18} color={C.primary} />
@@ -1095,9 +1094,9 @@ export default function TranslateLearn() {
   }
 // -- Section --
   const panelTabs = [
-    ['upload', 'Source', FileText],
-    ['translate', 'Translation', Languages],
-    ['explain', 'Tutor', Sparkles],
+    ['upload', t('Source'), FileText],
+    ['translate', t('Translation'), Languages],
+    ['explain', t('Tutor'), Sparkles],
   ]
 
   const toast = pdfToast && (

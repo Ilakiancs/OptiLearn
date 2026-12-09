@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ArrowSquareOut, X } from '@phosphor-icons/react'
 import { getMaterialFileUrl } from '../api/client'
+import { t } from '../i18n'
 
 function fileExt(path) {
   return (path || '').split('.').pop().toLowerCase()
@@ -9,8 +10,8 @@ function fileExt(path) {
 function fileLabel(path) {
   const ext = fileExt(path)
   if (ext === 'pdf') return { label: 'PDF', bg: '#21103a', color: '#a78bfa', border: '#7c3aed' }
-  if (['png', 'jpg', 'jpeg', 'webp'].includes(ext)) return { label: 'Image', bg: '#061e2e', color: '#67e8f9', border: '#0891b2' }
-  return { label: 'Text', bg: '#0a2a18', color: '#86efac', border: '#16a34a' }
+  if (['png', 'jpg', 'jpeg', 'webp'].includes(ext)) return { label: t('Image'), bg: '#061e2e', color: '#67e8f9', border: '#0891b2' }
+  return { label: t('Text'), bg: '#0a2a18', color: '#86efac', border: '#16a34a' }
 }
 
 function TypeBadge({ path }) {
@@ -37,7 +38,7 @@ export default function MaterialViewer({ material, onClose }) {
     fetch(url)
       .then((r) => r.text())
       .then((text) => { if (active) setTxt(text) })
-      .catch(() => { if (active) setTxt('This file could not be loaded.') })
+      .catch(() => { if (active) setTxt(t('This file could not be loaded.')) })
     return () => { active = false }
   }, [isTxt, url])
 
@@ -46,13 +47,13 @@ export default function MaterialViewer({ material, onClose }) {
       <div style={{ background: 'var(--color-surface)', borderBottom: '1px solid var(--color-border)', padding: '12px 16px', display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
         <button onClick={onClose} style={{ background: 'none', border: '1px solid var(--color-border)', color: 'var(--color-text-muted)', borderRadius: 'var(--radius-md)', padding: '6px 12px', cursor: 'pointer', fontSize: '0.88rem', display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 38 }}>
           <X size={14} />
-          <span>Close</span>
+          <span>{t('Close')}</span>
         </button>
         <span style={{ fontWeight: 700, flex: '1 1 180px', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{material.title}</span>
         <TypeBadge path={material.file_path} />
         <a href={url} target="_blank" rel="noreferrer" style={{ padding: '6px 10px', minHeight: 38, borderRadius: 'var(--radius-md)', background: 'var(--color-surface-2)', border: '1px solid var(--color-border)', color: 'var(--color-text-muted)', textDecoration: 'none', fontSize: '0.82rem', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
           <ArrowSquareOut size={14} />
-          <span>Open</span>
+          <span>{t('Open')}</span>
         </a>
       </div>
       <div style={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
@@ -64,7 +65,7 @@ export default function MaterialViewer({ material, onClose }) {
         )}
         {isTxt && (
           <div style={{ height: '100%', overflow: 'auto', padding: 24 }}>
-            <pre style={{ whiteSpace: 'pre-wrap', fontFamily: 'inherit', fontSize: '0.95rem', lineHeight: 1.7, maxWidth: 760, margin: '0 auto', color: 'var(--color-text)' }}>{txt ?? 'Loading...'}</pre>
+            <pre style={{ whiteSpace: 'pre-wrap', fontFamily: 'inherit', fontSize: '0.95rem', lineHeight: 1.7, maxWidth: 760, margin: '0 auto', color: 'var(--color-text)' }}>{txt ?? t('Loading...')}</pre>
           </div>
         )}
       </div>

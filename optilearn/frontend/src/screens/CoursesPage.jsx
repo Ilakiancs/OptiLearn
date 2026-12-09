@@ -2,6 +2,7 @@ import { Link, useOutletContext } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowRight, BookOpen, Gauge } from '@phosphor-icons/react'
 import { getStudentProgress, getSubjects } from '../api/client'
+import { t } from '../i18n'
 
 function SubjectCard({ studentId, subject, mastery }) {
   const percent = mastery !== undefined ? Math.round(mastery * 100) : null
@@ -12,11 +13,11 @@ function SubjectCard({ studentId, subject, mastery }) {
         <BookOpen size={20} weight="duotone" />
       </span>
       <div style={{ fontWeight: 700 }}>{subject}</div>
-      <div style={{ color: 'var(--text-muted)', fontSize: '0.82rem' }}>Open learning resources and practice.</div>
+      <div style={{ color: 'var(--text-muted)', fontSize: '0.82rem' }}>{t('Open learning resources and practice.')}</div>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
         <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--text-muted)', fontSize: '0.82rem' }}>
           <Gauge size={14} weight="duotone" />
-          <span>{percent === null ? 'Not started' : `${percent}% mastery`}</span>
+          <span>{percent === null ? t('Not started') : t('{percent}% mastery', { percent })}</span>
         </div>
         <ArrowRight size={14} weight="bold" color="var(--accent)" />
       </div>
@@ -37,17 +38,17 @@ export default function CoursesPage() {
       <div className="surface-card" style={{ padding: 16 }}>
         <h1 style={{ margin: 0, display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: '1.2rem' }}>
           <BookOpen size={22} weight="duotone" />
-          <span>Courses</span>
+          <span>{t('Courses')}</span>
         </h1>
-        <p style={{ margin: '8px 0 0', color: 'var(--text-muted)', fontSize: '0.84rem' }}>Choose a tile by icon and start where you feel ready.</p>
+        <p style={{ margin: '8px 0 0', color: 'var(--text-muted)', fontSize: '0.84rem' }}>{t('Choose a tile by icon and start where you feel ready.')}</p>
       </div>
 
       {isLoading ? (
-        <div className="surface-card" style={{ padding: 18, color: 'var(--text-muted)' }}>Loading courses…</div>
+        <div className="surface-card" style={{ padding: 18, color: 'var(--text-muted)' }}>{t('Loading courses…')}</div>
       ) : subjects.length === 0 ? (
         <div className="surface-card" style={{ padding: 22, textAlign: 'center', color: 'var(--text-muted)' }}>
           <BookOpen size={34} weight="duotone" />
-          <div style={{ marginTop: 8 }}>No courses available yet.</div>
+          <div style={{ marginTop: 8 }}>{t('No courses available yet.')}</div>
         </div>
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 10 }}>

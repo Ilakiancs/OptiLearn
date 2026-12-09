@@ -34,8 +34,11 @@ import MaterialUpload from './MaterialUpload'
 import TeacherQuizBuilder from './TeacherQuizBuilder'
 import DiagnosticsPanel from './DiagnosticsPanel'
 import LiveClassTeacherPanel from './LiveClassTeacherPanel'
+import UiLanguageSwitch from '../components/UiLanguageSwitch'
+import { formatDate, gradeLabel, languageName, t, tk, tn, useUiLanguage } from '../i18n'
 
 const GRADE_LEVELS = ['Pre-K', 'K', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th', '10th', '11th', '12th']
+const ASSISTANT_GREETING = tk("Hi! I'm your OptiLearn Assistant. Ask me anything about the platform, your students, or how to use any feature.")
 
 // ── Helpers ─────────────────────────────────────────────────────
 
@@ -68,16 +71,16 @@ function relativeTime(isoString) {
   const utc = /Z$|[+-]\d{2}:?\d{2}$/.test(isoString) ? isoString : isoString + 'Z'
   const d = new Date(utc)
   const now = new Date()
-  if (now - d < 0) return 'Just now'
+  if (now - d < 0) return t('Just now')
   const diffMs = now - d
-  if (diffMs < 3600000) return 'Just now'
+  if (diffMs < 3600000) return t('Just now')
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
   const dDay = new Date(d.getFullYear(), d.getMonth(), d.getDate())
   const diffDays = Math.floor((today - dDay) / 86400000)
-  if (diffDays === 0) return 'Today'
-  if (diffDays === 1) return 'Yesterday'
-  if (diffDays < 7) return `${diffDays} days ago`
-  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+  if (diffDays === 0) return t('Today')
+  if (diffDays === 1) return t('Yesterday')
+  if (diffDays < 7) return tn(diffDays, '{count} day ago', '{count} days ago')
+  return formatDate(d, { month: 'short', day: 'numeric' })
 }
 
 function renderMarkdown(text) {
@@ -88,9 +91,9 @@ function renderMarkdown(text) {
 // ── Alert helpers ────────────────────────────────────────────────
 
 const ALERT_META = {
-  inactive_3_days: { label: 'Inactive 3+ days', Icon: Bell,      color: '#dc2626', bg: '#fef2f2' },
-  stuck_on_topic:  { label: 'Stuck on a topic', Icon: Warning,   color: '#d97706', bg: '#fffbeb' },
-  level_dropped:   { label: 'Level dropped',    Icon: TrendDown, color: '#dc2626', bg: '#fef2f2' },
+  inactive_3_days: { label: tk('Inactive 3+ days'), Icon: Bell,      color: '#dc2626', bg: '#fef2f2' },
+  stuck_on_topic:  { label: tk('Stuck on a topic'), Icon: Warning,   color: '#d97706', bg: '#fffbeb' },
+  level_dropped:   { label: tk('Level dropped'),    Icon: TrendDown, color: '#dc2626', bg: '#fef2f2' },
 }
 
 function AlertBadge({ type }) {
@@ -102,7 +105,7 @@ function AlertBadge({ type }) {
       background: bg, color, fontSize: '0.78rem', fontWeight: 600,
     }}>
       <Icon size={12} weight="bold" />
-      {label}
+      {t(label)}
     </span>
   )
 }
@@ -111,7 +114,7 @@ function AlertDot({ alerts }) {
   if (!alerts?.length) return null
   const { Icon, color, bg, label } = ALERT_META[alerts[0]] || ALERT_META.stuck_on_topic
   return (
-    <span title={alerts.map(a => ALERT_META[a]?.label || a).join(', ')} style={{
+    <span title={alerts.map(a => t(ALERT_META[a]?.label || a)).join(', ')} style={{
       display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
       width: 22, height: 22, borderRadius: '50%',
       background: bg, color, flexShrink: 0,
@@ -178,16 +181,16 @@ function randomPin() {
   return String(Math.floor(1000 + Math.random() * 9000))
 }
 
-function CopyButton({ value, label = 'Copy' }) {
+function CopyButton({ value, label = tk('Copy') }) {
   return (
     <button
       type="button"
       onClick={() => navigator.clipboard?.writeText(value || '')}
-      title={label}
+      title={t(label)}
       style={{ ...refreshBtnStyle, padding: '4px 8px', minHeight: 30 }}
     >
       <Copy size={13} />
-      {label}
+      {t(label)}
     </button>
   )
 }
@@ -197,10 +200,10 @@ function SecretCell({ value }) {
   return (
     <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
       <code style={{ fontFamily: 'inherit', color: 'var(--color-text)' }}>{visible ? value || '—' : '••••'}</code>
-      <button type="button" onClick={() => setVisible((v) => !v)} title={visible ? 'Hide' : 'Show'} style={{ ...refreshBtnStyle, padding: 4, minHeight: 28 }}>
+      <button type="button" onClick={() => setVisible((v) => !v)} title={visible ? t('Hide') : t('Show')} style={{ ...refreshBtnStyle, padding: 4, minHeight: 28 }}>
         {visible ? <EyeSlash size={13} /> : <Eye size={13} />}
       </button>
-      {value && <CopyButton value={value} label="Copy" />}
+      {value && <CopyButton value={value} label={t('Copy')} />}
     </span>
   )
 }
@@ -231,7 +234,7 @@ function ConnectStudentsView({ isMobile = false }) {
         setQrSrc(getNetworkQrUrl(nextQrVersion))
       }
     } catch (err) {
-      if (!quiet) setError(err.message || 'Network status could not be loaded.')
+      if (!quiet) setError(err.message || t('Network status could not be loaded.'))
     } finally {
       if (!quiet) {
         setLoading(false)
@@ -262,7 +265,6 @@ function ConnectStudentsView({ isMobile = false }) {
   const httpsUrl = url.replace(/^http:/, 'https:').replace(/:(\d+)\//, ':8443/')
   const portalActive = !!status?.captive_portal_active
   const connectedCount = Number(status?.network_client_count ?? status?.student_count ?? 0)
-  const studentLabel = connectedCount === 1 ? 'student' : 'students'
   const qrSize = isMobile ? 'min(244px, 72vw)' : 'min(292px, 38vh)'
 
   async function copyUrl(value) {
@@ -280,7 +282,7 @@ function ConnectStudentsView({ isMobile = false }) {
           <span style={{ width: 42, height: 42, borderRadius: 10, background: 'var(--accent-soft)', color: 'var(--color-primary)', display: 'grid', placeItems: 'center', flexShrink: 0 }}>
             <WifiHigh size={23} weight="duotone" />
           </span>
-          <h1 style={{ margin: 0, fontSize: '1.35rem', color: 'var(--color-text)' }}>Connect Students to OptiLearn</h1>
+          <h1 style={{ margin: 0, fontSize: '1.35rem', color: 'var(--color-text)' }}>{t('Connect Students to OptiLearn')}</h1>
         </div>
 
         {error && (
@@ -293,34 +295,34 @@ function ConnectStudentsView({ isMobile = false }) {
 
           <div style={{ display: 'grid', gap: 14, justifyItems: 'center', alignContent: 'center', minWidth: 0 }}>
             <div style={{ border: '6px solid #2a8dbf', borderRadius: 12, padding: 0, background: '#fff', width: qrSize, height: qrSize, display: 'grid', placeItems: 'center', boxSizing: 'border-box', overflow: 'hidden' }}>
-              {loading ? <Spinner /> : <img src={qrSrc || getNetworkQrUrl(qrVersion)} alt="OptiLearn connection QR code" style={{ display: 'block', width: '100%', height: '100%', objectFit: 'contain' }} />}
+              {loading ? <Spinner /> : <img src={qrSrc || getNetworkQrUrl(qrVersion)} alt={t('OptiLearn connection QR code')} style={{ display: 'block', width: '100%', height: '100%', objectFit: 'contain' }} />}
             </div>
-            <div style={{ fontSize: '0.86rem', color: 'var(--color-text-muted)' }}>Scan this code with any phone or tablet</div>
+            <div style={{ fontSize: '0.86rem', color: 'var(--color-text-muted)' }}>{t('Scan this code with any phone or tablet')}</div>
 
             <div style={{ width: '100%', border: '1px solid var(--color-border)', borderRadius: 10, background: 'var(--color-surface)', padding: 14, display: 'grid', gap: 8 }}>
               <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, color: portalActive ? 'var(--color-success)' : 'var(--color-warning)', fontWeight: 700, lineHeight: 1.35 }}>
                 {portalActive ? <CheckCircle size={20} weight="fill" style={{ flexShrink: 0, marginTop: 1 }} /> : <WarningCircle size={20} weight="fill" style={{ flexShrink: 0, marginTop: 1 }} />}
                 <span>
                   {portalActive
-                    ? 'Auto-connect active - students see OptiLearn automatically when they join WiFi'
-                    : 'Auto-connect needs admin privileges - run OptiLearn as administrator to enable it'}
+                    ? t('Auto-connect active - students see OptiLearn automatically when they join WiFi')
+                    : t('Auto-connect needs admin privileges - run OptiLearn as administrator to enable it')}
                 </span>
               </div>
               <div style={{ paddingLeft: 30, color: 'var(--color-text-muted)', fontSize: '0.9rem', lineHeight: 1.4 }}>
-                {connectedCount} {studentLabel} connected to the OptiLearn network
+                {tn(connectedCount, '{count} student connected to the OptiLearn network', '{count} students connected to the OptiLearn network')}
               </div>
             </div>
 
             <button type="button" onClick={() => load({ refresh: true })} disabled={refreshing} style={{ ...ctaBtnStyle, minHeight: 44, justifyContent: 'center', minWidth: 180, opacity: refreshing ? 0.72 : 1 }}>
               {refreshing ? <Spinner size={14} color="#fff" /> : <ArrowClockwise size={15} />}
-              {refreshing ? 'Refreshing...' : 'Refresh connection'}
+              {refreshing ? t('Refreshing...') : t('Refresh connection')}
             </button>
           </div>
 
           <div style={{ width: '100%', display: 'grid', gap: 14, alignContent: 'center', minWidth: 0 }}>
             <div style={{ width: '100%', display: 'grid', gridTemplateColumns: '1fr auto 1fr', alignItems: 'center', gap: 12, color: 'var(--color-text-muted)', fontSize: '0.82rem', fontWeight: 700 }}>
               <span style={{ height: 1, background: 'var(--color-border)' }} />
-              <span>or connect manually</span>
+              <span>{t('or connect manually')}</span>
               <span style={{ height: 1, background: 'var(--color-border)' }} />
             </div>
 
@@ -332,21 +334,21 @@ function ConnectStudentsView({ isMobile = false }) {
                   </code>
                   <button type="button" onClick={() => copyUrl(value)} style={{ ...refreshBtnStyle, minHeight: 42, justifyContent: 'center' }}>
                     <Copy size={15} />
-                    {copied === value ? 'Copied' : 'Copy'}
+                    {copied === value ? t('Copied') : t('Copy')}
                   </button>
                 </div>
               ))}
             </div>
 
             <div style={{ color: 'var(--color-text-muted)', fontSize: '0.84rem', lineHeight: 1.5 }}>
-              Use the numeric address first so students stay signed in. optilearn.local is optional and may not open on some iPhone, iPad, or hotspot networks.
+              {t('Use the numeric address first so students stay signed in. optilearn.local is optional and may not open on some iPhone, iPad, or hotspot networks.')}
             </div>
 
             <ol style={{ margin: 0, paddingLeft: 22, lineHeight: 1.65, color: 'var(--color-text-muted)', fontSize: '0.9rem' }}>
-              <li>Connect to the "OptiLearn" WiFi on your device</li>
-              <li>Scan the QR code above or type the address in your browser</li>
-              <li>Sign in or create your account</li>
-              <li>Tap "Add to Home Screen" to install the OptiLearn app</li>
+              <li>{t('Connect to the "OptiLearn" WiFi on your device')}</li>
+              <li>{t('Scan the QR code above or type the address in your browser')}</li>
+              <li>{t('Sign in or create your account')}</li>
+              <li>{t('Tap "Add to Home Screen" to install the OptiLearn app')}</li>
             </ol>
           </div>
         </div>
@@ -364,15 +366,15 @@ function ChangePasswordModal({ onClose }) {
     e.preventDefault()
     setError('')
     if (!form.current_password || !form.new_password || !form.confirm_password) {
-      setError('Please complete every field.')
+      setError(t('Please complete every field.'))
       return
     }
     if (form.new_password !== form.confirm_password) {
-      setError('New passwords do not match.')
+      setError(t('New passwords do not match.'))
       return
     }
     if (form.new_password.length < 6) {
-      setError('Password must be at least 6 characters.')
+      setError(t('Password must be at least 6 characters.'))
       return
     }
     setSaving(true)
@@ -380,7 +382,7 @@ function ChangePasswordModal({ onClose }) {
       await changeTeacherPassword(form)
       onClose()
     } catch (err) {
-      setError(err.message || 'Password could not be updated.')
+      setError(err.message || t('Password could not be updated.'))
       setSaving(false)
     }
   }
@@ -390,18 +392,18 @@ function ChangePasswordModal({ onClose }) {
       <form onSubmit={submit} style={{ width: '100%', maxWidth: 390, maxHeight: 'calc(100dvh - 32px)', overflowY: 'auto', background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 12, padding: 18, display: 'grid', gap: 12 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <Key size={20} weight="duotone" />
-          <h2 style={{ margin: 0, fontSize: '1.05rem' }}>Change Password</h2>
+          <h2 style={{ margin: 0, fontSize: '1.05rem' }}>{t('Change Password')}</h2>
           <button type="button" onClick={onClose} style={{ marginLeft: 'auto', border: 'none', background: 'transparent', color: 'var(--color-text-muted)', cursor: 'pointer' }}>
             <X size={18} />
           </button>
         </div>
         {[
-          ['current_password', 'Current password'],
-          ['new_password', 'New password'],
-          ['confirm_password', 'Confirm new password'],
+          ['current_password', tk('Current password')],
+          ['new_password', tk('New password')],
+          ['confirm_password', tk('Confirm new password')],
         ].map(([key, label]) => (
           <label key={key} style={{ display: 'grid', gap: 5, fontSize: '0.84rem', color: 'var(--color-text-muted)' }}>
-            {label}
+            {t(label)}
             <input
               {...ignoredSecretProps}
               name={`optilearn_${key}`}
@@ -413,7 +415,7 @@ function ChangePasswordModal({ onClose }) {
         ))}
         {error && <div style={{ color: 'var(--color-danger)', fontSize: '0.84rem' }}>{error}</div>}
         <button type="submit" disabled={saving} style={{ ...ctaBtnStyle, justifyContent: 'center', minHeight: 42 }}>
-          {saving ? 'Updating...' : 'Update Password'}
+          {saving ? t('Updating...') : t('Update Password')}
         </button>
       </form>
     </div>
@@ -435,19 +437,19 @@ function ResetSecretModal({ kind, targetName, saving, error, onClose, onSubmit }
     e.preventDefault()
     setLocalError('')
     if (!form.value || !form.confirm) {
-      setLocalError('Please complete both fields.')
+      setLocalError(t('Please complete both fields.'))
       return
     }
     if (form.value !== form.confirm) {
-      setLocalError(isPin ? 'PINs do not match.' : 'Passwords do not match.')
+      setLocalError(isPin ? t('PINs do not match.') : t('Passwords do not match.'))
       return
     }
     if (isPin && !/^\d{4}$/.test(form.value)) {
-      setLocalError('PIN must be exactly 4 numbers.')
+      setLocalError(t('PIN must be exactly 4 numbers.'))
       return
     }
     if (!isPin && form.value.length < 6) {
-      setLocalError('Password must be at least 6 characters.')
+      setLocalError(t('Password must be at least 6 characters.'))
       return
     }
     await onSubmit(form.value)
@@ -461,7 +463,7 @@ function ResetSecretModal({ kind, targetName, saving, error, onClose, onSubmit }
             <Key size={20} weight="duotone" />
           </div>
           <div style={{ minWidth: 0 }}>
-            <h3 style={{ margin: 0, fontSize: '1.1rem' }}>{isPin ? 'Set Student PIN' : 'Set Teacher Password'}</h3>
+            <h3 style={{ margin: 0, fontSize: '1.1rem' }}>{isPin ? t('Set Student PIN') : t('Set Teacher Password')}</h3>
             <div style={{ color: 'var(--color-text-muted)', fontSize: '0.85rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{targetName}</div>
           </div>
           <button type="button" onClick={onClose} disabled={saving} style={{ marginLeft: 'auto', border: 'none', background: 'transparent', color: 'var(--color-text-muted)', cursor: saving ? 'default' : 'pointer', display: 'inline-flex' }}>
@@ -469,7 +471,7 @@ function ResetSecretModal({ kind, targetName, saving, error, onClose, onSubmit }
           </button>
         </div>
         <label style={{ display: 'grid', gap: 6, color: 'var(--color-text-muted)', fontSize: '0.84rem', fontWeight: 700 }}>
-          {isPin ? 'New 4-digit PIN' : 'New password'}
+          {isPin ? t('New 4-digit PIN') : t('New password')}
           <input
             {...ignoredSecretProps}
             value={form.value}
@@ -480,7 +482,7 @@ function ResetSecretModal({ kind, targetName, saving, error, onClose, onSubmit }
           />
         </label>
         <label style={{ display: 'grid', gap: 6, color: 'var(--color-text-muted)', fontSize: '0.84rem', fontWeight: 700 }}>
-          {isPin ? 'Confirm PIN' : 'Confirm password'}
+          {isPin ? t('Confirm PIN') : t('Confirm password')}
           <input
             {...ignoredSecretProps}
             value={form.confirm}
@@ -492,9 +494,9 @@ function ResetSecretModal({ kind, targetName, saving, error, onClose, onSubmit }
         </label>
         {(localError || error) && <div style={{ color: 'var(--color-danger)', fontSize: '0.86rem' }}>{localError || error}</div>}
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-          <button type="button" onClick={onClose} disabled={saving} style={{ ...refreshBtnStyle, flex: '1 1 150px', minHeight: 44, justifyContent: 'center' }}>Cancel</button>
+          <button type="button" onClick={onClose} disabled={saving} style={{ ...refreshBtnStyle, flex: '1 1 150px', minHeight: 44, justifyContent: 'center' }}>{t('Cancel')}</button>
           <button type="submit" disabled={saving} style={{ ...ctaBtnStyle, flex: '1 1 150px', minHeight: 44, justifyContent: 'center', opacity: saving ? 0.72 : 1 }}>
-            {saving ? 'Saving...' : isPin ? 'Save PIN' : 'Save Password'}
+            {saving ? t('Saving...') : isPin ? t('Save PIN') : t('Save Password')}
           </button>
         </div>
       </form>
@@ -541,7 +543,7 @@ function AdminManagement({ currentTeacher, allLanguages = [], isMobile = false }
       setTeachers(teacherRows)
       setStudents(studentRows)
     } catch (err) {
-      setError(err.message || 'Admin data could not be loaded.')
+      setError(err.message || t('Admin data could not be loaded.'))
     } finally {
       setLoading(false)
     }
@@ -559,7 +561,7 @@ function AdminManagement({ currentTeacher, allLanguages = [], isMobile = false }
       setForm({ display_name: '', username: '', password: randomPassword(), is_admin: false })
       await load()
     } catch (err) {
-      setError(err.message || 'Teacher could not be created.')
+      setError(err.message || t('Teacher could not be created.'))
     }
   }
 
@@ -575,7 +577,7 @@ function AdminManagement({ currentTeacher, allLanguages = [], isMobile = false }
       await updateAdminTeacher(teacher.id, { is_admin: !teacher.is_admin })
       await load()
     } catch (err) {
-      setError(err.message || 'Role could not be updated.')
+      setError(err.message || t('Role could not be updated.'))
     }
   }
 
@@ -584,7 +586,7 @@ function AdminManagement({ currentTeacher, allLanguages = [], isMobile = false }
       await deactivateAdminTeacher(teacher.id)
       await load()
     } catch (err) {
-      setError(err.message || 'Teacher could not be deactivated.')
+      setError(err.message || t('Teacher could not be deactivated.'))
     }
   }
 
@@ -602,15 +604,15 @@ function AdminManagement({ currentTeacher, allLanguages = [], isMobile = false }
     try {
       if (resetModal.kind === 'password') {
         await resetAdminTeacherPassword(resetModal.target.id, value)
-        setNotice(`Password reset for ${resetModal.target.display_name || resetModal.target.username}.`)
+        setNotice(t('Password reset for {name}.', { name: resetModal.target.display_name || resetModal.target.username }))
       } else {
         await resetAdminStudentPin(resetModal.target.id, value)
-        setNotice(`PIN reset for ${resetModal.target.name || resetModal.target.username}.`)
+        setNotice(t('PIN reset for {name}.', { name: resetModal.target.name || resetModal.target.username }))
       }
       setResetModal(null)
       await load()
     } catch (err) {
-      setResetError(err.message || (resetModal.kind === 'password' ? 'Password could not be reset.' : 'PIN could not be reset.'))
+      setResetError(err.message || (resetModal.kind === 'password' ? t('Password could not be reset.') : t('PIN could not be reset.')))
     } finally {
       setResetSaving(false)
     }
@@ -636,7 +638,7 @@ function AdminManagement({ currentTeacher, allLanguages = [], isMobile = false }
       setDeletePromptError('')
       setDeletePromptOpen(true)
     } catch (err) {
-      setExportError(err.message || 'Student export could not be completed.')
+      setExportError(err.message || t('Student export could not be completed.'))
     } finally {
       setExportBusy(false)
     }
@@ -650,10 +652,10 @@ function AdminManagement({ currentTeacher, allLanguages = [], isMobile = false }
       await deleteStudent(deletePromptTarget.id)
       setDeletePromptOpen(false)
       setDeletePromptTarget(null)
-      setNotice(`Deleted ${deletePromptTarget.name || deletePromptTarget.username} after export.`)
+      setNotice(t('Deleted {name} after export.', { name: deletePromptTarget.name || deletePromptTarget.username }))
       await load()
     } catch (err) {
-      setDeletePromptError(err.message || 'Student record could not be deleted.')
+      setDeletePromptError(err.message || t('Student record could not be deleted.'))
     } finally {
       setDeletePromptBusy(false)
     }
@@ -677,13 +679,13 @@ function AdminManagement({ currentTeacher, allLanguages = [], isMobile = false }
     setImportError('')
     try {
       await importStudentArchive({ file: importFile, pin: importPin })
-      setStudentNotice(`Imported student profile from ${importFile.name}.`)
+      setStudentNotice(t('Imported student profile from {file}.', { file: importFile.name }))
       setImportOpen(false)
       setImportFile(null)
       setImportPin('')
       await load()
     } catch (err) {
-      setImportError(err.message || 'Student import could not be completed.')
+      setImportError(err.message || t('Student import could not be completed.'))
     } finally {
       setImportBusy(false)
     }
@@ -699,7 +701,7 @@ function AdminManagement({ currentTeacher, allLanguages = [], isMobile = false }
       setStudentForm({ name: '', username: '', pin: randomPin(), grade_level: '7th', language: 'en' })
       await load()
     } catch (err) {
-      setStudentError(err.message || 'Student could not be created.')
+      setStudentError(err.message || t('Student could not be created.'))
     }
   }
 
@@ -758,8 +760,8 @@ function AdminManagement({ currentTeacher, allLanguages = [], isMobile = false }
         <ResetSecretModal
           kind={resetModal.kind}
           targetName={resetModal.kind === 'password'
-            ? (resetModal.target.display_name || resetModal.target.username || 'Teacher')
-            : (resetModal.target.name || resetModal.target.username || 'Student')}
+            ? (resetModal.target.display_name || resetModal.target.username || t('Teacher'))
+            : (resetModal.target.name || resetModal.target.username || t('Student'))}
           saving={resetSaving}
           error={resetError}
           onClose={() => {
@@ -773,12 +775,12 @@ function AdminManagement({ currentTeacher, allLanguages = [], isMobile = false }
       <section style={{ display: 'grid', gap: 10 }}>
         <h1 style={{ margin: 0, fontSize: '1.3rem', display: 'inline-flex', alignItems: 'center', gap: 8 }}>
           <ShieldCheck size={24} weight="duotone" />
-          Manage Users
+          {t('Manage Users')}
         </h1>
         {notice && (
           <div style={{ border: '1px solid var(--color-success)', borderRadius: 10, padding: 10, color: 'var(--color-success)', display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
             <span>{notice}</span>
-            <CopyButton value={notice.split(': ').pop()} label="Copy details" />
+            <CopyButton value={notice.split(': ').pop()} label={t('Copy details')} />
           </div>
         )}
         {error && <div style={{ color: 'var(--color-danger)' }}>{error}</div>}
@@ -786,7 +788,7 @@ function AdminManagement({ currentTeacher, allLanguages = [], isMobile = false }
 
       <h2 style={{ margin: 0, fontSize: '1.1rem', display: 'inline-flex', alignItems: 'center', gap: 8 }}>
         <UserPlus size={20} weight="duotone" />
-        Add Teacher
+        {t('Add Teacher')}
       </h2>
 
       <form
@@ -803,26 +805,26 @@ function AdminManagement({ currentTeacher, allLanguages = [], isMobile = false }
         }}
       >
         <label style={{ ...fieldStyle, flex: '1 1 220px', minWidth: 0 }}>
-          Display Name
+          {t('Display Name')}
           <input value={form.display_name} onChange={(e) => setForm((f) => ({ ...f, display_name: e.target.value }))} style={inputBase} />
         </label>
         <label style={{ ...fieldStyle, flex: '1 1 220px', minWidth: 0 }}>
-          Username
+          {t('Username')}
           <input value={form.username} onChange={(e) => setForm((f) => ({ ...f, username: e.target.value }))} style={inputBase} />
         </label>
         <label style={{ ...fieldStyle, flex: '1.2 1 320px', minWidth: 0 }}>
-          Password
+          {t('Password')}
           <span style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', gap: 8, minWidth: 0 }}>
             <input value={form.password} onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))} style={inputBase} />
-            <button type="button" onClick={() => setForm((f) => ({ ...f, password: randomPassword() }))} style={compactBtn}>Generate</button>
+            <button type="button" onClick={() => setForm((f) => ({ ...f, password: randomPassword() }))} style={compactBtn}>{t('Generate')}</button>
           </span>
         </label>
         <div style={{ ...fieldStyle, flex: '0 1 260px', minWidth: 220 }}>
-          Role
+          {t('Role')}
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-md)', overflow: 'hidden', minHeight: 42 }}>
             {[
-              [false, 'Teacher'],
-              [true, 'Admin'],
+              [false, tk('Teacher')],
+              [true, tk('Admin')],
             ].map(([value, label]) => (
               <button
                 key={label}
@@ -837,14 +839,14 @@ function AdminManagement({ currentTeacher, allLanguages = [], isMobile = false }
                   cursor: 'pointer',
                 }}
               >
-                {label}
+                {t(label)}
               </button>
             ))}
           </div>
         </div>
         <button type="submit" style={{ ...ctaBtnStyle, minHeight: 42, justifyContent: 'center', fontWeight: 700, flex: '0 0 190px' }}>
           <UserPlus size={15} />
-          Add Teacher
+          {t('Add Teacher')}
         </button>
       </form>
 
@@ -853,17 +855,17 @@ function AdminManagement({ currentTeacher, allLanguages = [], isMobile = false }
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
           <h2 style={{ margin: 0, fontSize: '1.1rem', display: 'inline-flex', alignItems: 'center', gap: 8 }}>
             <UserPlus size={20} weight="duotone" />
-            Add Student
+            {t('Add Student')}
           </h2>
           <button type="button" onClick={openImportPicker} style={{ ...ctaBtnStyle, minHeight: 40, display: 'inline-flex', alignItems: 'center', gap: 8, fontWeight: 700 }}>
             <FileZip size={16} weight="duotone" />
-            Import Student Data
+            {t('Import Student Data')}
           </button>
         </div>
         {studentNotice && (
           <div style={{ border: '1px solid var(--color-success)', borderRadius: 10, padding: 10, color: 'var(--color-success)', display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
             <span>{studentNotice}</span>
-            <CopyButton value={studentNotice.split(': ').pop()} label="Copy details" />
+            <CopyButton value={studentNotice.split(': ').pop()} label={t('Copy details')} />
           </div>
         )}
         {studentError && <div style={{ color: 'var(--color-danger)', fontSize: '0.86rem' }}>{studentError}</div>}
@@ -883,25 +885,25 @@ function AdminManagement({ currentTeacher, allLanguages = [], isMobile = false }
         }}
       >
         <label style={{ ...fieldStyle, flex: '1 1 220px', minWidth: 0 }}>
-          Full Name
+          {t('Full Name')}
           <input
             value={studentForm.name}
             onChange={(e) => setStudentForm((f) => ({ ...f, name: e.target.value }))}
-            placeholder="Student full name"
+            placeholder={t('Student full name')}
             style={inputBase}
           />
         </label>
         <label style={{ ...fieldStyle, flex: '1 1 200px', minWidth: 0 }}>
-          Username
+          {t('Username')}
           <input
             value={studentForm.username}
             onChange={(e) => setStudentForm((f) => ({ ...f, username: e.target.value }))}
-            placeholder="student123"
+            placeholder={t('student123')}
             style={inputBase}
           />
         </label>
         <label style={{ ...fieldStyle, flex: '1 1 220px', minWidth: 0 }}>
-          PIN (4 digits)
+          {t('PIN (4 digits)')}
           <span style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', gap: 8 }}>
             <input
               type="text"
@@ -911,21 +913,21 @@ function AdminManagement({ currentTeacher, allLanguages = [], isMobile = false }
               onChange={(e) => setStudentForm((f) => ({ ...f, pin: e.target.value.replace(/\D/g, '').slice(0, 4) }))}
               style={inputBase}
             />
-            <button type="button" onClick={() => setStudentForm((f) => ({ ...f, pin: randomPin() }))} style={compactBtn}>Generate</button>
+            <button type="button" onClick={() => setStudentForm((f) => ({ ...f, pin: randomPin() }))} style={compactBtn}>{t('Generate')}</button>
           </span>
         </label>
         <label style={{ ...fieldStyle, flex: '0 1 160px', minWidth: 0 }}>
-          Grade Level
+          {t('Grade Level')}
           <select
             value={studentForm.grade_level}
             onChange={(e) => setStudentForm((f) => ({ ...f, grade_level: e.target.value }))}
             style={inputBase}
           >
-            {GRADE_LEVELS.map((g) => <option key={g} value={g}>{g}</option>)}
+            {GRADE_LEVELS.map((g) => <option key={g} value={g}>{gradeLabel(g)}</option>)}
           </select>
         </label>
         <label style={{ ...fieldStyle, flex: '0 1 200px', minWidth: 0 }}>
-          Language
+          {t('Language')}
           <LanguageSelect
             languages={allLanguages.length > 0 ? allLanguages : [{ code: 'en', name: 'English', flag: 'GB', group: 'top' }]}
             value={studentForm.language}
@@ -936,7 +938,7 @@ function AdminManagement({ currentTeacher, allLanguages = [], isMobile = false }
         </label>
         <button type="submit" style={{ ...ctaBtnStyle, minHeight: 42, justifyContent: 'center', fontWeight: 700, flex: '0 0 190px' }}>
           <UserPlus size={15} />
-          Add Student
+          {t('Add Student')}
         </button>
       </form>
 
@@ -945,18 +947,18 @@ function AdminManagement({ currentTeacher, allLanguages = [], isMobile = false }
           <section style={{ display: 'grid', gap: 10 }}>
             <div style={sectionHeaderStyle}>
               <div>
-                <h2 style={{ margin: 0, fontSize: '1.08rem' }}>Teachers</h2>
+                <h2 style={{ margin: 0, fontSize: '1.08rem' }}>{t('Teachers')}</h2>
                 <div style={{ color: 'var(--color-text-muted)', fontSize: '0.82rem', marginTop: 3 }}>
-                  {teacherRows.length} of {teachers.length} shown
+                  {t('{teacherRowsCount} of {teachersCount} shown', { teacherRowsCount: teacherRows.length, teachersCount: teachers.length })}
                 </div>
               </div>
-              <SearchBox value={teacherSearch} onChange={setTeacherSearch} placeholder="Search teachers..." />
+              <SearchBox value={teacherSearch} onChange={setTeacherSearch} placeholder={t('Search teachers...')} />
             </div>
             <div style={tableWrap}>
               {isMobile ? (
                 <div style={{ display: 'grid', gap: 10, padding: 10 }}>
                   {teacherRows.length === 0 ? (
-                    <div style={{ padding: 18, color: 'var(--color-text-muted)', textAlign: 'center' }}>No teachers match your search.</div>
+                    <div style={{ padding: 18, color: 'var(--color-text-muted)', textAlign: 'center' }}>{t('No teachers match your search.')}</div>
                   ) : teacherRows.map((teacher) => (
                     <article key={teacher.id} style={{ border: '1px solid var(--color-border)', borderRadius: 12, background: 'var(--color-surface-2)', padding: 12, display: 'grid', gap: 10, opacity: teacher.is_active ? 1 : 0.55 }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'flex-start' }}>
@@ -964,22 +966,22 @@ function AdminManagement({ currentTeacher, allLanguages = [], isMobile = false }
                           <div style={{ fontWeight: 800, wordBreak: 'break-word' }}>{teacher.display_name || teacher.username}</div>
                           <div style={{ color: 'var(--color-text-muted)', fontSize: '0.82rem', marginTop: 2 }}>{teacher.username}</div>
                         </div>
-                        <span style={{ fontSize: '0.76rem', fontWeight: 800, color: 'var(--color-primary)', background: 'var(--accent-soft)', borderRadius: 999, padding: '4px 8px', flexShrink: 0 }}>{teacher.is_admin ? 'Admin' : 'Teacher'}</span>
+                        <span style={{ fontSize: '0.76rem', fontWeight: 800, color: 'var(--color-primary)', background: 'var(--accent-soft)', borderRadius: 999, padding: '4px 8px', flexShrink: 0 }}>{teacher.is_admin ? t('Admin') : t('Teacher')}</span>
                       </div>
                       <div style={{ display: 'grid', gap: 8, fontSize: '0.86rem' }}>
-                        <div><span style={{ color: 'var(--color-text-muted)' }}>Initial password: </span><SecretCell value={teacher.initial_password} /></div>
-                        <div><span style={{ color: 'var(--color-text-muted)' }}>Last login: </span>{relativeTime(teacher.last_login)}</div>
+                        <div><span style={{ color: 'var(--color-text-muted)' }}>{t('Initial password:')} </span><SecretCell value={teacher.initial_password} /></div>
+                        <div><span style={{ color: 'var(--color-text-muted)' }}>{t('Last login:')} </span>{relativeTime(teacher.last_login)}</div>
                       </div>
                       <div style={{ display: 'grid', gap: 8 }}>
-                        <button type="button" onClick={() => resetTeacher(teacher)} style={{ ...compactBtn, justifyContent: 'center' }}>Reset Password</button>
-                        <button type="button" onClick={() => toggleAdmin(teacher)} style={{ ...compactBtn, justifyContent: 'center' }}>{teacher.is_admin ? 'Remove Admin' : 'Make Admin'}</button>
+                        <button type="button" onClick={() => resetTeacher(teacher)} style={{ ...compactBtn, justifyContent: 'center' }}>{t('Reset Password')}</button>
+                        <button type="button" onClick={() => toggleAdmin(teacher)} style={{ ...compactBtn, justifyContent: 'center' }}>{teacher.is_admin ? t('Remove Admin') : t('Make Admin')}</button>
                         <button
                           type="button"
                           disabled={teacher.id === currentTeacher?.teacher_id || !teacher.is_active}
                           onClick={() => deactivateTeacherAccount(teacher)}
                           style={{ ...compactBtn, justifyContent: 'center', opacity: teacher.id === currentTeacher?.teacher_id || !teacher.is_active ? 0.45 : 1 }}
                         >
-                          Deactivate
+                          {t('Deactivate')}
                         </button>
                       </div>
                     </article>
@@ -988,28 +990,28 @@ function AdminManagement({ currentTeacher, allLanguages = [], isMobile = false }
               ) : (
             <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 820 }}>
               <thead>
-                <tr>{['Display Name', 'Username', 'Initial Password', 'Role', 'Last Login', 'Actions'].map((h) => <th key={h} style={th}>{h}</th>)}</tr>
+                <tr>{[tk('Display Name'), tk('Username'), tk('Initial Password'), tk('Role'), tk('Last Login'), tk('Actions')].map((h) => <th key={h} style={th}>{t(h)}</th>)}</tr>
               </thead>
               <tbody>
                 {teacherRows.length === 0 ? (
-                  <tr><td colSpan={6} style={{ ...td, color: 'var(--color-text-muted)', textAlign: 'center' }}>No teachers match your search.</td></tr>
+                  <tr><td colSpan={6} style={{ ...td, color: 'var(--color-text-muted)', textAlign: 'center' }}>{t('No teachers match your search.')}</td></tr>
                 ) : teacherRows.map((teacher) => (
                   <tr key={teacher.id} style={{ opacity: teacher.is_active ? 1 : 0.55 }}>
                     <td style={td}>{teacher.display_name || '—'}</td>
                     <td style={td}>{teacher.username}</td>
                     <td style={td}><SecretCell value={teacher.initial_password} /></td>
-                    <td style={td}>{teacher.is_admin ? 'Admin' : 'Teacher'}</td>
+                    <td style={td}>{teacher.is_admin ? t('Admin') : t('Teacher')}</td>
                     <td style={td}>{relativeTime(teacher.last_login)}</td>
                     <td style={actionCell}>
-                      <button type="button" onClick={() => resetTeacher(teacher)} style={compactBtn}>Reset Password</button>
-                      <button type="button" onClick={() => toggleAdmin(teacher)} style={{ ...compactBtn, minWidth: 128, justifyContent: 'center' }}>{teacher.is_admin ? 'Remove Admin' : 'Make Admin'}</button>
+                      <button type="button" onClick={() => resetTeacher(teacher)} style={compactBtn}>{t('Reset Password')}</button>
+                      <button type="button" onClick={() => toggleAdmin(teacher)} style={{ ...compactBtn, minWidth: 128, justifyContent: 'center' }}>{teacher.is_admin ? t('Remove Admin') : t('Make Admin')}</button>
                       <button
                         type="button"
                         disabled={teacher.id === currentTeacher?.teacher_id || !teacher.is_active}
                         onClick={() => deactivateTeacherAccount(teacher)}
                         style={{ ...compactBtn, opacity: teacher.id === currentTeacher?.teacher_id || !teacher.is_active ? 0.45 : 1 }}
                       >
-                        Deactivate
+                        {t('Deactivate')}
                       </button>
                     </td>
                   </tr>
@@ -1023,37 +1025,37 @@ function AdminManagement({ currentTeacher, allLanguages = [], isMobile = false }
           <section style={{ display: 'grid', gap: 10 }}>
             <div style={sectionHeaderStyle}>
               <div>
-                <h2 style={{ margin: 0, fontSize: '1.08rem' }}>Admin Student Management</h2>
+                <h2 style={{ margin: 0, fontSize: '1.08rem' }}>{t('Admin Student Management')}</h2>
                 <div style={{ color: 'var(--color-text-muted)', fontSize: '0.82rem', marginTop: 3 }}>
-                  {studentRows.length} of {students.length} shown
+                  {t('{studentRowsCount} of {studentsCount} shown', { studentRowsCount: studentRows.length, studentsCount: students.length })}
                 </div>
               </div>
-              <SearchBox value={studentSearch} onChange={setStudentSearch} placeholder="Search students..." />
+              <SearchBox value={studentSearch} onChange={setStudentSearch} placeholder={t('Search students...')} />
             </div>
             <div style={tableWrap}>
               {isMobile ? (
                 <div style={{ display: 'grid', gap: 10, padding: 10 }}>
                   {studentRows.length === 0 ? (
-                    <div style={{ padding: 18, color: 'var(--color-text-muted)', textAlign: 'center' }}>No students match your search.</div>
+                    <div style={{ padding: 18, color: 'var(--color-text-muted)', textAlign: 'center' }}>{t('No students match your search.')}</div>
                   ) : studentRows.map((student) => (
                     <article key={student.id} style={{ border: '1px solid var(--color-border)', borderRadius: 12, background: 'var(--color-surface-2)', padding: 12, display: 'grid', gap: 10 }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'flex-start' }}>
                         <div style={{ minWidth: 0 }}>
                           <div style={{ fontWeight: 800, wordBreak: 'break-word' }}>{student.name}</div>
-                          <div style={{ color: 'var(--color-text-muted)', fontSize: '0.82rem', marginTop: 2 }}>{student.username || 'No username'}</div>
+                          <div style={{ color: 'var(--color-text-muted)', fontSize: '0.82rem', marginTop: 2 }}>{student.username || t('No username')}</div>
                         </div>
-                        <span style={{ fontSize: '0.76rem', fontWeight: 800, color: 'var(--color-primary)', background: 'var(--accent-soft)', borderRadius: 999, padding: '4px 8px', flexShrink: 0 }}>{student.grade_level}</span>
+                        <span style={{ fontSize: '0.76rem', fontWeight: 800, color: 'var(--color-primary)', background: 'var(--accent-soft)', borderRadius: 999, padding: '4px 8px', flexShrink: 0 }}>{gradeLabel(student.grade_level)}</span>
                       </div>
                       <div style={{ display: 'grid', gap: 8, fontSize: '0.86rem' }}>
-                        <div><span style={{ color: 'var(--color-text-muted)' }}>PIN: </span><SecretCell value={student.pin_visible} /></div>
-                        <div><span style={{ color: 'var(--color-text-muted)' }}>Language: </span>{student.language}</div>
-                        <div><span style={{ color: 'var(--color-text-muted)' }}>Last active: </span>{relativeTime(student.last_active)}</div>
+                        <div><span style={{ color: 'var(--color-text-muted)' }}>{t('PIN:')} </span><SecretCell value={student.pin_visible} /></div>
+                        <div><span style={{ color: 'var(--color-text-muted)' }}>{t('Language:')} </span>{languageName(student.language, student.language)}</div>
+                        <div><span style={{ color: 'var(--color-text-muted)' }}>{t('Last active:')} </span>{relativeTime(student.last_active)}</div>
                       </div>
                       <div style={{ display: 'grid', gap: 8 }}>
-                        <button type="button" onClick={() => resetPin(student)} style={{ ...compactBtn, justifyContent: 'center' }}>Reset PIN</button>
+                        <button type="button" onClick={() => resetPin(student)} style={{ ...compactBtn, justifyContent: 'center' }}>{t('Reset PIN')}</button>
                         <button type="button" onClick={() => openExport(student)} style={{ ...compactBtn, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
                           <DownloadSimple size={14} weight="bold" />
-                          Export Student Data
+                          {t('Export Student Data')}
                         </button>
                       </div>
                     </article>
@@ -1062,25 +1064,25 @@ function AdminManagement({ currentTeacher, allLanguages = [], isMobile = false }
               ) : (
               <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 820 }}>
                 <thead>
-                  <tr>{['Name', 'Username', 'PIN', 'Grade', 'Language', 'Last Active', 'Actions'].map((h) => <th key={h} style={th}>{h}</th>)}</tr>
+                  <tr>{[tk('Name'), tk('Username'), tk('PIN'), tk('Grade'), tk('Language'), tk('Last Active'), tk('Actions')].map((h) => <th key={h} style={th}>{t(h)}</th>)}</tr>
                 </thead>
                 <tbody>
                   {studentRows.length === 0 ? (
-                    <tr><td colSpan={7} style={{ ...td, color: 'var(--color-text-muted)', textAlign: 'center' }}>No students match your search.</td></tr>
+                    <tr><td colSpan={7} style={{ ...td, color: 'var(--color-text-muted)', textAlign: 'center' }}>{t('No students match your search.')}</td></tr>
                   ) : studentRows.map((student) => (
                     <tr key={student.id}>
                       <td style={td}>{student.name}</td>
                       <td style={td}>{student.username || '—'}</td>
                       <td style={td}><SecretCell value={student.pin_visible} /></td>
-                      <td style={td}>{student.grade_level}</td>
-                      <td style={td}>{student.language}</td>
+                      <td style={td}>{gradeLabel(student.grade_level)}</td>
+                      <td style={td}>{languageName(student.language, student.language)}</td>
                       <td style={td}>{relativeTime(student.last_active)}</td>
                       <td style={td}>
                         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                          <button type="button" onClick={() => resetPin(student)} style={compactBtn}>Reset PIN</button>
+                          <button type="button" onClick={() => resetPin(student)} style={compactBtn}>{t('Reset PIN')}</button>
                           <button type="button" onClick={() => openExport(student)} style={{ ...compactBtn, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                             <DownloadSimple size={14} weight="bold" />
-                            Export Student Data
+                            {t('Export Student Data')}
                           </button>
                         </div>
                       </td>
@@ -1100,11 +1102,11 @@ function AdminManagement({ currentTeacher, allLanguages = [], isMobile = false }
                     <DownloadSimple size={20} weight="duotone" />
                   </div>
                   <div>
-                    <h3 style={{ margin: 0, fontSize: '1.1rem' }}>Export Student Data</h3>
-                    <div style={{ color: 'var(--color-text-muted)', fontSize: '0.85rem' }}>{exportTarget?.name || exportTarget?.username || 'Selected student'}</div>
+                    <h3 style={{ margin: 0, fontSize: '1.1rem' }}>{t('Export Student Data')}</h3>
+                    <div style={{ color: 'var(--color-text-muted)', fontSize: '0.85rem' }}>{exportTarget?.name || exportTarget?.username || t('Selected student')}</div>
                   </div>
                 </div>
-                <p style={{ margin: 0, color: 'var(--color-text-muted)', fontSize: '0.9rem' }}>Enter the student PIN to download the encrypted ZIP archive.</p>
+                <p style={{ margin: 0, color: 'var(--color-text-muted)', fontSize: '0.9rem' }}>{t('Enter the student PIN to download the encrypted ZIP archive.')}</p>
                 <input
                   value={exportPin}
                   onChange={(e) => setExportPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
@@ -1115,9 +1117,9 @@ function AdminManagement({ currentTeacher, allLanguages = [], isMobile = false }
                 />
                 {exportError && <div style={{ background: '#FFF3E0', color: '#FF9800', borderRadius: 10, padding: 10, fontSize: '0.85rem' }}>{exportError}</div>}
                 <div style={{ display: 'flex', gap: 10 }}>
-                  <button type="button" onClick={() => { setExportOpen(false); setExportTarget(null); setExportPin(''); setExportError('') }} style={{ ...refreshBtnStyle, flex: 1, minHeight: 44 }}>Cancel</button>
+                  <button type="button" onClick={() => { setExportOpen(false); setExportTarget(null); setExportPin(''); setExportError('') }} style={{ ...refreshBtnStyle, flex: 1, minHeight: 44 }}>{t('Cancel')}</button>
                   <button type="button" onClick={submitExport} disabled={exportBusy || !exportPin} style={{ ...ctaBtnStyle, flex: 1, minHeight: 44, justifyContent: 'center', opacity: exportBusy || !exportPin ? 0.7 : 1 }}>
-                    {exportBusy ? 'Exporting...' : 'Export ZIP'}
+                    {exportBusy ? t('Exporting...') : t('Export ZIP')}
                   </button>
                 </div>
               </div>
@@ -1132,11 +1134,11 @@ function AdminManagement({ currentTeacher, allLanguages = [], isMobile = false }
                     <FileZip size={20} weight="duotone" />
                   </div>
                   <div>
-                    <h3 style={{ margin: 0, fontSize: '1.1rem' }}>Import Student Data</h3>
-                    <div style={{ color: 'var(--color-text-muted)', fontSize: '0.85rem' }}>{importFile?.name || 'ZIP archive selected'}</div>
+                    <h3 style={{ margin: 0, fontSize: '1.1rem' }}>{t('Import Student Data')}</h3>
+                    <div style={{ color: 'var(--color-text-muted)', fontSize: '0.85rem' }}>{importFile?.name || t('ZIP archive selected')}</div>
                   </div>
                 </div>
-                <p style={{ margin: 0, color: 'var(--color-text-muted)', fontSize: '0.9rem' }}>Enter the old student PIN from the archive you are restoring.</p>
+                <p style={{ margin: 0, color: 'var(--color-text-muted)', fontSize: '0.9rem' }}>{t('Enter the old student PIN from the archive you are restoring.')}</p>
                 <input
                   value={importPin}
                   onChange={(e) => setImportPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
@@ -1147,9 +1149,9 @@ function AdminManagement({ currentTeacher, allLanguages = [], isMobile = false }
                 />
                 {importError && <div style={{ background: '#FFF3E0', color: '#FF9800', borderRadius: 10, padding: 10, fontSize: '0.85rem' }}>{importError}</div>}
                 <div style={{ display: 'flex', gap: 10 }}>
-                  <button type="button" onClick={() => { setImportOpen(false); setImportFile(null); setImportPin(''); setImportError('') }} style={{ ...refreshBtnStyle, flex: 1, minHeight: 44 }}>Cancel</button>
+                  <button type="button" onClick={() => { setImportOpen(false); setImportFile(null); setImportPin(''); setImportError('') }} style={{ ...refreshBtnStyle, flex: 1, minHeight: 44 }}>{t('Cancel')}</button>
                   <button type="button" onClick={submitImport} disabled={importBusy || !importPin} style={{ ...ctaBtnStyle, flex: 1, minHeight: 44, justifyContent: 'center', opacity: importBusy || !importPin ? 0.7 : 1 }}>
-                    {importBusy ? 'Importing...' : 'Import ZIP'}
+                    {importBusy ? t('Importing...') : t('Import ZIP')}
                   </button>
                 </div>
               </div>
@@ -1164,16 +1166,16 @@ function AdminManagement({ currentTeacher, allLanguages = [], isMobile = false }
                     <WarningCircle size={20} weight="duotone" />
                   </div>
                   <div>
-                    <h3 style={{ margin: 0, fontSize: '1.1rem' }}>Delete student record?</h3>
-                    <div style={{ color: 'var(--color-text-muted)', fontSize: '0.85rem' }}>{deletePromptTarget?.name || deletePromptTarget?.username || 'Selected student'}</div>
+                    <h3 style={{ margin: 0, fontSize: '1.1rem' }}>{t('Delete student record?')}</h3>
+                    <div style={{ color: 'var(--color-text-muted)', fontSize: '0.85rem' }}>{deletePromptTarget?.name || deletePromptTarget?.username || t('Selected student')}</div>
                   </div>
                 </div>
-                <p style={{ margin: 0, color: 'var(--color-text-muted)', fontSize: '0.9rem' }}>The ZIP has been downloaded. Do you want to delete this student record from the system now?</p>
+                <p style={{ margin: 0, color: 'var(--color-text-muted)', fontSize: '0.9rem' }}>{t('The ZIP has been downloaded. Do you want to delete this student record from the system now?')}</p>
                 {deletePromptError && <div style={{ background: '#FFF3E0', color: '#FF9800', borderRadius: 10, padding: 10, fontSize: '0.85rem' }}>{deletePromptError}</div>}
                 <div style={{ display: 'flex', gap: 10 }}>
-                  <button type="button" onClick={() => { setDeletePromptOpen(false); setDeletePromptTarget(null); setDeletePromptError('') }} style={{ ...refreshBtnStyle, flex: 1, minHeight: 44 }} disabled={deletePromptBusy}>Keep Record</button>
+                  <button type="button" onClick={() => { setDeletePromptOpen(false); setDeletePromptTarget(null); setDeletePromptError('') }} style={{ ...refreshBtnStyle, flex: 1, minHeight: 44 }} disabled={deletePromptBusy}>{t('Keep Record')}</button>
                   <button type="button" onClick={confirmDeleteAfterExport} disabled={deletePromptBusy} style={{ ...ctaBtnStyle, flex: 1, minHeight: 44, justifyContent: 'center', background: 'var(--color-primary)', opacity: deletePromptBusy ? 0.7 : 1 }}>
-                    {deletePromptBusy ? 'Deleting...' : 'Delete Record'}
+                    {deletePromptBusy ? t('Deleting...') : t('Delete Record')}
                   </button>
                 </div>
               </div>
@@ -1307,12 +1309,17 @@ export default function TeacherDashboard({ initialView = 'overview' }) {
 
   // ── AI Chat state ──
   const [chatOpen, setChatOpen] = useState(false)
-  const [chatMessages, setChatMessages] = useState([
-    {
-      role: 'assistant',
-      content: "Hi! I'm your OptiLearn Assistant. Ask me anything about the platform, your students, or how to use any feature.",
-    },
+  const { language: uiLang } = useUiLanguage()
+  const [chatMessages, setChatMessages] = useState(() => [
+    { role: 'assistant', content: t(ASSISTANT_GREETING) },
   ])
+  useEffect(() => {
+    setChatMessages((prev) => (
+      prev.length === 1 && prev[0].role === 'assistant'
+        ? [{ role: 'assistant', content: t(ASSISTANT_GREETING) }]
+        : prev
+    ))
+  }, [uiLang])
   const [chatInput, setChatInput] = useState('')
   const [chatStreaming, setChatStreaming] = useState(false)
   const [modelPref, setModelPref] = useState('fast')
@@ -1362,10 +1369,10 @@ export default function TeacherDashboard({ initialView = 'overview' }) {
     setReportToast(null)
     try {
       await downloadWeeklyReport(selectedWeek || undefined)
-      setReportToast({ type: 'ok', message: 'Report downloaded' })
+      setReportToast({ type: 'ok', message: t('Report downloaded') })
       setTimeout(() => setReportToast(null), 3000)
     } catch (err) {
-      setReportToast({ type: 'error', message: err.message || 'Report could not be downloaded.' })
+      setReportToast({ type: 'error', message: err.message || t('Report could not be downloaded.') })
     } finally {
       setReportLoading(false)
     }
@@ -1423,7 +1430,7 @@ export default function TeacherDashboard({ initialView = 'overview' }) {
         const updated = [...prev]
         updated[updated.length - 1] = {
           role: 'assistant',
-          content: 'Something needs attention. Please continue in a moment.',
+          content: t('Something needs attention. Please continue in a moment.'),
           streaming: false,
         }
         return updated
@@ -1508,12 +1515,12 @@ export default function TeacherDashboard({ initialView = 'overview' }) {
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="3" y1="6" x2="21" y2="6" /><line x1="3" y1="12" x2="21" y2="12" /><line x1="3" y1="18" x2="21" y2="18" /></svg>
           </button>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontWeight: 700, fontSize: '1.1rem', color: 'var(--color-text)' }}>Classroom Dashboard</div>
-            <div style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)', marginTop: 2 }}>{teacher?.display_name || teacher?.username || 'Teacher'}</div>
+            <div style={{ fontWeight: 700, fontSize: '1.1rem', color: 'var(--color-text)' }}>{t('Classroom Dashboard')}</div>
+            <div style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)', marginTop: 2 }}>{teacher?.display_name || teacher?.username || t('Teacher')}</div>
           </div>
           <button type="button" onClick={() => setView('connect')} style={{ padding: '8px 16px', minHeight: 44, background: 'var(--color-primary)', border: 'none', borderRadius: 'var(--radius-md)', color: '#fff', fontSize: '0.9rem', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6 }}>
             <QrCode size={16} weight="duotone" />
-            Connect Students
+            {t('Connect Students')}
           </button>
         </header>
       )}
@@ -1526,24 +1533,24 @@ export default function TeacherDashboard({ initialView = 'overview' }) {
               <span className="icon-only" style={{ width: 52, height: 52, borderRadius: 14 }}>
                 <img src="/icons/icon.svg" alt="OptiLearn" style={{ width: '100%', height: '100%', display: 'block', objectFit: 'contain' }} />
               </span>
-              <span style={{ display: 'grid', gap: 2 }}><span style={{ fontWeight: 800, fontSize: '1.08rem', lineHeight: 1.1 }}>OptiLearn</span><span style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>Teacher dashboard</span></span>
+              <span style={{ display: 'grid', gap: 2 }}><span style={{ fontWeight: 800, fontSize: '1.08rem', lineHeight: 1.1 }}>OptiLearn</span><span style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>{t('Teacher dashboard')}</span></span>
             </div>
             <div className="surface-card" style={{ padding: 13, display: 'flex', alignItems: 'center', gap: 12 }}>
               <span style={{ width: 48, height: 48, borderRadius: 12, background: 'var(--accent)', color: '#fff', display: 'grid', placeItems: 'center', fontWeight: 800, fontSize: '1.2rem', flexShrink: 0 }}>{(teacher?.display_name || teacher?.username || 'T').slice(0, 1).toUpperCase()}</span>
-              <div style={{ minWidth: 0 }}><div style={{ fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{teacher?.display_name || teacher?.username || 'Teacher'}</div><div style={{ color: 'var(--text-muted)', fontSize: '0.78rem' }}>{teacher?.is_admin ? 'Admin teacher' : 'Teacher'}</div></div>
+              <div style={{ minWidth: 0 }}><div style={{ fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{teacher?.display_name || teacher?.username || t('Teacher')}</div><div style={{ color: 'var(--text-muted)', fontSize: '0.78rem' }}>{teacher?.is_admin ? t('Admin teacher') : t('Teacher')}</div></div>
             </div>
             <NetworkStatusPill variant="inline" fullWidth dropdownAlign="left" />
             <div style={{ display: 'grid', gap: 10 }}>
-              <button type="button" onClick={() => { setView('overview'); setMenuOpen(false); }} style={sidebarNavStyle(view === 'overview')}><span style={sidebarIconStyle}><Student size={22} weight="duotone" /></span><span>Overview</span></button>
-              {teacher?.is_admin && (<button type="button" onClick={() => { setView('manage'); setMenuOpen(false); }} style={sidebarNavStyle(view === 'manage')}><span style={sidebarIconStyle}><ShieldCheck size={22} weight="duotone" /></span><span>Manage Users</span></button>)}
-              {teacher?.is_admin && (<button type="button" onClick={() => { setView('diagnostics'); setMenuOpen(false); }} style={sidebarNavStyle(view === 'diagnostics')}><span style={sidebarIconStyle}><ClipboardText size={22} weight="duotone" /></span><span>Diagnostics</span></button>)}
-              <button type="button" onClick={() => { setView('connect'); setMenuOpen(false); }} style={sidebarNavStyle(view === 'connect')}><span style={sidebarIconStyle}><WifiHigh size={22} weight="duotone" /></span><span>Connect Students</span></button>
-              <button type="button" onClick={() => { setView('materials'); setMenuOpen(false); }} style={sidebarNavStyle(view === 'materials')}><span style={sidebarIconStyle}><UploadSimple size={22} weight="duotone" /></span><span>Upload Materials</span></button>
-              <button type="button" onClick={() => { setView('quiz-builder'); setMenuOpen(false); }} style={sidebarNavStyle(view === 'quiz-builder')}><span style={sidebarIconStyle}><Plus size={22} weight="duotone" /></span><span>Quiz Builder</span></button>
-              <button type="button" onClick={() => { setView('live-class'); setMenuOpen(false); }} style={sidebarNavStyle(view === 'live-class')}><span style={sidebarIconStyle}><Radio size={22} weight="duotone" /></span><span>Live Class</span></button>
-              <button type="button" onClick={() => { setCalendarOpen(true); setMenuOpen(false); }} style={sidebarNavStyle(false)}><span style={sidebarIconStyle}><CalendarDots size={22} weight="duotone" /></span><span>Schedule Class</span></button>
+              <button type="button" onClick={() => { setView('overview'); setMenuOpen(false); }} style={sidebarNavStyle(view === 'overview')}><span style={sidebarIconStyle}><Student size={22} weight="duotone" /></span><span>{t('Overview')}</span></button>
+              {teacher?.is_admin && (<button type="button" onClick={() => { setView('manage'); setMenuOpen(false); }} style={sidebarNavStyle(view === 'manage')}><span style={sidebarIconStyle}><ShieldCheck size={22} weight="duotone" /></span><span>{t('Manage Users')}</span></button>)}
+              {teacher?.is_admin && (<button type="button" onClick={() => { setView('diagnostics'); setMenuOpen(false); }} style={sidebarNavStyle(view === 'diagnostics')}><span style={sidebarIconStyle}><ClipboardText size={22} weight="duotone" /></span><span>{t('Diagnostics')}</span></button>)}
+              <button type="button" onClick={() => { setView('connect'); setMenuOpen(false); }} style={sidebarNavStyle(view === 'connect')}><span style={sidebarIconStyle}><WifiHigh size={22} weight="duotone" /></span><span>{t('Connect Students')}</span></button>
+              <button type="button" onClick={() => { setView('materials'); setMenuOpen(false); }} style={sidebarNavStyle(view === 'materials')}><span style={sidebarIconStyle}><UploadSimple size={22} weight="duotone" /></span><span>{t('Upload Materials')}</span></button>
+              <button type="button" onClick={() => { setView('quiz-builder'); setMenuOpen(false); }} style={sidebarNavStyle(view === 'quiz-builder')}><span style={sidebarIconStyle}><Plus size={22} weight="duotone" /></span><span>{t('Quiz Builder')}</span></button>
+              <button type="button" onClick={() => { setView('live-class'); setMenuOpen(false); }} style={sidebarNavStyle(view === 'live-class')}><span style={sidebarIconStyle}><Radio size={22} weight="duotone" /></span><span>{t('Live Class')}</span></button>
+              <button type="button" onClick={() => { setCalendarOpen(true); setMenuOpen(false); }} style={sidebarNavStyle(false)}><span style={sidebarIconStyle}><CalendarDots size={22} weight="duotone" /></span><span>{t('Schedule Class')}</span></button>
               <div style={sidebarSectionStyle}>
-                <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 700 }}>Report Language</span>
+                <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 700 }}>{t('Report Language')}</span>
                 <LanguageSelect
                   languages={allLanguages}
                   value={masterLang}
@@ -1552,21 +1559,22 @@ export default function TeacherDashboard({ initialView = 'overview' }) {
                   format="code"
                   style={{ border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', padding: '8px 10px', fontSize: '0.82rem', background: 'var(--surface-soft)', color: 'var(--text)', minHeight: 38, cursor: canUpdateSettings ? 'pointer' : 'not-allowed', opacity: canUpdateSettings ? 1 : 0.62, width: '100%', boxSizing: 'border-box' }}
                 />
-                {langSaved && <span style={{ fontSize: '0.78rem', color: 'var(--success)', fontWeight: 600 }}>Saved</span>}
+                {langSaved && <span style={{ fontSize: '0.78rem', color: 'var(--success)', fontWeight: 600 }}>{t('Saved')}</span>}
               </div>
               <div style={sidebarSectionStyle}>
-                <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 700 }}>Weekly Report</span>
+                <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 700 }}>{t('Weekly Report')}</span>
                 <input type="week" value={selectedWeek} onChange={e => setSelectedWeek(e.target.value)} style={{ border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', padding: '8px 10px', fontSize: '0.82rem', background: 'var(--surface-soft)', color: 'var(--text)', minHeight: 38, cursor: 'pointer', width: '100%', boxSizing: 'border-box' }} />
-                <button type="button" onClick={handleDownloadReport} disabled={reportLoading} style={{ ...ctaBtnStyle, justifyContent: 'center', minHeight: 42, fontWeight: 700, opacity: reportLoading ? 0.72 : 1 }}>{reportLoading && <Spinner size={14} color="#fff" />}{reportLoading ? 'Generating…' : 'Download Class Report'}</button>
+                <button type="button" onClick={handleDownloadReport} disabled={reportLoading} style={{ ...ctaBtnStyle, justifyContent: 'center', minHeight: 42, fontWeight: 700, opacity: reportLoading ? 0.72 : 1 }}>{reportLoading && <Spinner size={14} color="#fff" />}{reportLoading ? t('Generating…') : t('Download Class Report')}</button>
               </div>
             </div>
             <div style={{ marginTop: 'auto', display: 'grid', gap: 10 }}>
-              <button type="button" onClick={toggleTheme} className="pill-button">{theme === 'dark' ? <Sun size={18} weight="duotone" /> : <Moon size={18} weight="duotone" />}<span>{theme === 'dark' ? 'Light mode' : 'Dark mode'}</span></button>
-              <button type="button" onClick={() => setPasswordOpen(true)} className="pill-button"><Key size={18} weight="duotone" /><span>Change Password</span></button>
-              <button type="button" onClick={handleSignOut} className="pill-button"><SignOut size={18} weight="duotone" /><span>Sign Out</span></button>
+              <UiLanguageSwitch compact style={{ justifySelf: 'stretch', justifyContent: 'space-between' }} />
+              <button type="button" onClick={toggleTheme} className="pill-button">{theme === 'dark' ? <Sun size={18} weight="duotone" /> : <Moon size={18} weight="duotone" />}<span>{theme === 'dark' ? t('Light mode') : t('Dark mode')}</span></button>
+              <button type="button" onClick={() => setPasswordOpen(true)} className="pill-button"><Key size={18} weight="duotone" /><span>{t('Change Password')}</span></button>
+              <button type="button" onClick={handleSignOut} className="pill-button"><SignOut size={18} weight="duotone" /><span>{t('Sign Out')}</span></button>
             </div>
             {passwordOpen && <ChangePasswordModal onClose={() => setPasswordOpen(false)} />}
-            <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)', textAlign: 'center', opacity: 0.7 }}>{dataUpdatedAt ? (secsAgo < 5 ? 'Just updated' : `Updated ${secsAgo}s ago`) : (isLoading ? 'Loading...' : '—')}</span>
+            <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)', textAlign: 'center', opacity: 0.7 }}>{dataUpdatedAt ? (secsAgo < 5 ? t('Just updated') : t('Updated {seconds}s ago', { seconds: secsAgo })) : (isLoading ? t('Loading...') : '—')}</span>
           </aside>
         </>
       )}
@@ -1578,24 +1586,24 @@ export default function TeacherDashboard({ initialView = 'overview' }) {
               <span className="icon-only" style={{ width: 52, height: 52, borderRadius: 14 }}>
                 <img src="/icons/icon.svg" alt="OptiLearn" style={{ width: '100%', height: '100%', display: 'block', objectFit: 'contain' }} />
               </span>
-              <span style={{ display: 'grid', gap: 2 }}><span style={{ fontWeight: 800, fontSize: '1.08rem', lineHeight: 1.1 }}>OptiLearn</span><span style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>Teacher dashboard</span></span>
+              <span style={{ display: 'grid', gap: 2 }}><span style={{ fontWeight: 800, fontSize: '1.08rem', lineHeight: 1.1 }}>OptiLearn</span><span style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>{t('Teacher dashboard')}</span></span>
             </div>
             <div className="surface-card" style={{ padding: 13, display: 'flex', alignItems: 'center', gap: 12 }}>
               <span style={{ width: 48, height: 48, borderRadius: 12, background: 'var(--accent)', color: '#fff', display: 'grid', placeItems: 'center', fontWeight: 800, fontSize: '1.2rem', flexShrink: 0 }}>{(teacher?.display_name || teacher?.username || 'T').slice(0, 1).toUpperCase()}</span>
-              <div style={{ minWidth: 0 }}><div style={{ fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{teacher?.display_name || teacher?.username || 'Teacher'}</div><div style={{ color: 'var(--text-muted)', fontSize: '0.78rem' }}>{teacher?.is_admin ? 'Admin teacher' : 'Teacher'}</div></div>
+              <div style={{ minWidth: 0 }}><div style={{ fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{teacher?.display_name || teacher?.username || t('Teacher')}</div><div style={{ color: 'var(--text-muted)', fontSize: '0.78rem' }}>{teacher?.is_admin ? t('Admin teacher') : t('Teacher')}</div></div>
             </div>
             <NetworkStatusPill variant="inline" fullWidth dropdownAlign="left" />
             <div style={{ display: 'grid', gap: 10 }}>
-              <button type="button" onClick={() => setView('overview')} style={sidebarNavStyle(view === 'overview')}><span style={sidebarIconStyle}><Student size={22} weight="duotone" /></span><span>Overview</span></button>
-              {teacher?.is_admin && (<button type="button" onClick={() => setView('manage')} style={sidebarNavStyle(view === 'manage')}><span style={sidebarIconStyle}><ShieldCheck size={22} weight="duotone" /></span><span>Manage Users</span></button>)}
-              {teacher?.is_admin && (<button type="button" onClick={() => setView('diagnostics')} style={sidebarNavStyle(view === 'diagnostics')}><span style={sidebarIconStyle}><ClipboardText size={22} weight="duotone" /></span><span>Diagnostics</span></button>)}
-              <button type="button" onClick={() => setView('connect')} style={sidebarNavStyle(view === 'connect')}><span style={sidebarIconStyle}><WifiHigh size={22} weight="duotone" /></span><span>Connect Students</span></button>
-              <button type="button" onClick={() => setView('materials')} style={sidebarNavStyle(view === 'materials')}><span style={sidebarIconStyle}><UploadSimple size={22} weight="duotone" /></span><span>Upload Materials</span></button>
-              <button type="button" onClick={() => setView('quiz-builder')} style={sidebarNavStyle(view === 'quiz-builder')}><span style={sidebarIconStyle}><Plus size={22} weight="duotone" /></span><span>Quiz Builder</span></button>
-              <button type="button" onClick={() => setView('live-class')} style={sidebarNavStyle(view === 'live-class')}><span style={sidebarIconStyle}><Radio size={22} weight="duotone" /></span><span>Live Class</span></button>
-              <button type="button" onClick={() => setCalendarOpen(true)} style={sidebarNavStyle(false)}><span style={sidebarIconStyle}><CalendarDots size={22} weight="duotone" /></span><span>Schedule Class</span></button>
+              <button type="button" onClick={() => setView('overview')} style={sidebarNavStyle(view === 'overview')}><span style={sidebarIconStyle}><Student size={22} weight="duotone" /></span><span>{t('Overview')}</span></button>
+              {teacher?.is_admin && (<button type="button" onClick={() => setView('manage')} style={sidebarNavStyle(view === 'manage')}><span style={sidebarIconStyle}><ShieldCheck size={22} weight="duotone" /></span><span>{t('Manage Users')}</span></button>)}
+              {teacher?.is_admin && (<button type="button" onClick={() => setView('diagnostics')} style={sidebarNavStyle(view === 'diagnostics')}><span style={sidebarIconStyle}><ClipboardText size={22} weight="duotone" /></span><span>{t('Diagnostics')}</span></button>)}
+              <button type="button" onClick={() => setView('connect')} style={sidebarNavStyle(view === 'connect')}><span style={sidebarIconStyle}><WifiHigh size={22} weight="duotone" /></span><span>{t('Connect Students')}</span></button>
+              <button type="button" onClick={() => setView('materials')} style={sidebarNavStyle(view === 'materials')}><span style={sidebarIconStyle}><UploadSimple size={22} weight="duotone" /></span><span>{t('Upload Materials')}</span></button>
+              <button type="button" onClick={() => setView('quiz-builder')} style={sidebarNavStyle(view === 'quiz-builder')}><span style={sidebarIconStyle}><Plus size={22} weight="duotone" /></span><span>{t('Quiz Builder')}</span></button>
+              <button type="button" onClick={() => setView('live-class')} style={sidebarNavStyle(view === 'live-class')}><span style={sidebarIconStyle}><Radio size={22} weight="duotone" /></span><span>{t('Live Class')}</span></button>
+              <button type="button" onClick={() => setCalendarOpen(true)} style={sidebarNavStyle(false)}><span style={sidebarIconStyle}><CalendarDots size={22} weight="duotone" /></span><span>{t('Schedule Class')}</span></button>
               <div style={sidebarSectionStyle}>
-                <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 700 }}>Report Language</span>
+                <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 700 }}>{t('Report Language')}</span>
                 <LanguageSelect
                   languages={allLanguages}
                   value={masterLang}
@@ -1604,21 +1612,22 @@ export default function TeacherDashboard({ initialView = 'overview' }) {
                   format="code"
                   style={{ border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', padding: '8px 10px', fontSize: '0.82rem', background: 'var(--surface-soft)', color: 'var(--text)', minHeight: 38, cursor: canUpdateSettings ? 'pointer' : 'not-allowed', opacity: canUpdateSettings ? 1 : 0.62, width: '100%', boxSizing: 'border-box' }}
                 />
-                {langSaved && <span style={{ fontSize: '0.78rem', color: 'var(--success)', fontWeight: 600 }}>Saved</span>}
+                {langSaved && <span style={{ fontSize: '0.78rem', color: 'var(--success)', fontWeight: 600 }}>{t('Saved')}</span>}
               </div>
               <div style={sidebarSectionStyle}>
-                <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 700 }}>Weekly Report</span>
+                <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 700 }}>{t('Weekly Report')}</span>
                 <input type="week" value={selectedWeek} onChange={e => setSelectedWeek(e.target.value)} style={{ border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', padding: '8px 10px', fontSize: '0.82rem', background: 'var(--surface-soft)', color: 'var(--text)', minHeight: 38, cursor: 'pointer', width: '100%', boxSizing: 'border-box' }} />
-                <button type="button" onClick={handleDownloadReport} disabled={reportLoading} style={{ ...ctaBtnStyle, justifyContent: 'center', minHeight: 42, fontWeight: 700, opacity: reportLoading ? 0.72 : 1 }}>{reportLoading && <Spinner size={14} color="#fff" />}{reportLoading ? 'Generating…' : 'Download Class Report'}</button>
+                <button type="button" onClick={handleDownloadReport} disabled={reportLoading} style={{ ...ctaBtnStyle, justifyContent: 'center', minHeight: 42, fontWeight: 700, opacity: reportLoading ? 0.72 : 1 }}>{reportLoading && <Spinner size={14} color="#fff" />}{reportLoading ? t('Generating…') : t('Download Class Report')}</button>
               </div>
             </div>
             <div style={{ marginTop: 'auto', display: 'grid', gap: 10 }}>
-              <button type="button" onClick={toggleTheme} className="pill-button">{theme === 'dark' ? <Sun size={18} weight="duotone" /> : <Moon size={18} weight="duotone" />}<span>{theme === 'dark' ? 'Light mode' : 'Dark mode'}</span></button>
-              <button type="button" onClick={() => setPasswordOpen(true)} className="pill-button"><Key size={18} weight="duotone" /><span>Change Password</span></button>
-              <button type="button" onClick={handleSignOut} className="pill-button"><SignOut size={18} weight="duotone" /><span>Sign Out</span></button>
+              <UiLanguageSwitch compact style={{ justifySelf: 'stretch', justifyContent: 'space-between' }} />
+              <button type="button" onClick={toggleTheme} className="pill-button">{theme === 'dark' ? <Sun size={18} weight="duotone" /> : <Moon size={18} weight="duotone" />}<span>{theme === 'dark' ? t('Light mode') : t('Dark mode')}</span></button>
+              <button type="button" onClick={() => setPasswordOpen(true)} className="pill-button"><Key size={18} weight="duotone" /><span>{t('Change Password')}</span></button>
+              <button type="button" onClick={handleSignOut} className="pill-button"><SignOut size={18} weight="duotone" /><span>{t('Sign Out')}</span></button>
             </div>
             {passwordOpen && <ChangePasswordModal onClose={() => setPasswordOpen(false)} />}
-            <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)', textAlign: 'center', opacity: 0.7 }}>{dataUpdatedAt ? (secsAgo < 5 ? 'Just updated' : `Updated ${secsAgo}s ago`) : (isLoading ? 'Loading...' : '—')}</span>
+            <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)', textAlign: 'center', opacity: 0.7 }}>{dataUpdatedAt ? (secsAgo < 5 ? t('Just updated') : t('Updated {seconds}s ago', { seconds: secsAgo })) : (isLoading ? t('Loading...') : '—')}</span>
           </aside>
         )}
 
@@ -1639,30 +1648,30 @@ export default function TeacherDashboard({ initialView = 'overview' }) {
             <div style={{ maxWidth: '960px', margin: '0 auto' }}>
               <section style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 14, flexWrap: 'wrap', marginBottom: 22 }}>
                 <div>
-                  <h1 style={{ margin: 0, fontSize: isMobile ? '1.2rem' : '1.35rem', color: 'var(--color-text)' }}>Overview</h1>
-                  <p style={{ margin: '5px 0 0', color: 'var(--color-text-muted)', fontSize: isMobile ? '0.85rem' : '0.9rem' }}>Share classroom link, QR code, and hotspot status from one place.</p>
+                  <h1 style={{ margin: 0, fontSize: isMobile ? '1.2rem' : '1.35rem', color: 'var(--color-text)' }}>{t('Overview')}</h1>
+                  <p style={{ margin: '5px 0 0', color: 'var(--color-text-muted)', fontSize: isMobile ? '0.85rem' : '0.9rem' }}>{t('Share classroom link, QR code, and hotspot status from one place.')}</p>
                 </div>
-                {isMobile && <button type="button" onClick={() => setView('connect')} style={{ ...ctaBtnStyle, minHeight: 42, fontWeight: 700, whiteSpace: 'nowrap' }}><QrCode size={16} weight="duotone" />Connect</button>}
+                {isMobile && <button type="button" onClick={() => setView('connect')} style={{ ...ctaBtnStyle, minHeight: 42, fontWeight: 700, whiteSpace: 'nowrap' }}><QrCode size={16} weight="duotone" />{t('Connect')}</button>}
               </section>
 
-              {error && <p style={{ color: 'var(--color-danger)', marginBottom: 16 }}>Error loading dashboard: {error.message}</p>}
+              {error && <p style={{ color: 'var(--color-danger)', marginBottom: 16 }}>{t('Error loading dashboard: {message}', { message: error.message })}</p>}
 
               <div style={{ display: 'flex', gap: isMobile ? '12px' : '16px', marginBottom: isMobile ? '24px' : '28px', flexWrap: 'wrap' }}>
-                <div style={metricCardStyle}><div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--color-primary)' }}>{isLoading ? '—' : allStudents.length}</div><div style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)', marginTop: 4 }}>Total students</div></div>
-                <div style={metricCardStyle}><div style={{ fontSize: '2rem', fontWeight: 800, color: alertedStudents.length > 0 ? '#EF9F27' : 'var(--color-success)' }}>{isLoading ? '—' : alertedStudents.length}</div><div style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)', marginTop: 4 }}>Flagged students</div></div>
-                <div style={metricCardStyle}><div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--color-primary)' }}>{isLoading ? '—' : (heatmapData?.topics?.length ?? '—')}</div><div style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)', marginTop: 4 }}>Topics tracked</div></div>
+                <div style={metricCardStyle}><div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--color-primary)' }}>{isLoading ? '—' : allStudents.length}</div><div style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)', marginTop: 4 }}>{t('Total students')}</div></div>
+                <div style={metricCardStyle}><div style={{ fontSize: '2rem', fontWeight: 800, color: alertedStudents.length > 0 ? '#EF9F27' : 'var(--color-success)' }}>{isLoading ? '—' : alertedStudents.length}</div><div style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)', marginTop: 4 }}>{t('Flagged students')}</div></div>
+                <div style={metricCardStyle}><div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--color-primary)' }}>{isLoading ? '—' : (heatmapData?.topics?.length ?? '—')}</div><div style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)', marginTop: 4 }}>{t('Topics tracked')}</div></div>
               </div>
 
               {alertedStudents.length > 0 && (
                 <section style={{ marginBottom: isMobile ? '24px' : '32px' }}>
-                  <h2 style={sectionHeadStyle}>Alerts</h2>
+                  <h2 style={sectionHeadStyle}>{t('Alerts')}</h2>
                   <div style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-lg)', overflow: 'hidden' }}>
                     {alertedStudents.map((student, i) => (
                       <div key={student.id} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '14px 16px', flexWrap: 'wrap', borderBottom: i < alertedStudents.length - 1 ? '1px solid var(--color-border)' : 'none' }}>
                         <AlertDot alerts={student.alerts} />
                         <Link to={`/teacher/student/${student.id}`} style={{ fontWeight: 600, flex: 1, minWidth: 80, color: 'var(--color-text)', textDecoration: 'none' }}>{student.name}</Link>
                         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>{student.alerts.map(a => <AlertBadge key={a} type={a} />)}</div>
-                        <span style={{ fontSize: '0.82rem', color: 'var(--color-text-muted)' }}>{Math.round((student.mastery_avg || 0) * 100)}% avg mastery</span>
+                        <span style={{ fontSize: '0.82rem', color: 'var(--color-text-muted)' }}>{t('{percent}% avg mastery', { percent: Math.round((student.mastery_avg || 0) * 100) })}</span>
                       </div>
                     ))}
                   </div>
@@ -1670,26 +1679,26 @@ export default function TeacherDashboard({ initialView = 'overview' }) {
               )}
 
               <section style={{ marginBottom: isMobile ? '24px' : '32px' }}>
-                <h2 style={sectionHeadStyle}>Topic Heatmap</h2>
-                <div style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-lg)', padding: '20px 16px' }}>{isLoading ? <p style={{ color: 'var(--color-text-muted)' }}>Loading...</p> : heatmapData ? <HeatmapFromApi data={heatmapData} /> : <TopicHeatmap students={allStudents} />}<HeatmapLegend /></div>
+                <h2 style={sectionHeadStyle}>{t('Topic Heatmap')}</h2>
+                <div style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-lg)', padding: '20px 16px' }}>{isLoading ? <p style={{ color: 'var(--color-text-muted)' }}>{t('Loading...')}</p> : heatmapData ? <HeatmapFromApi data={heatmapData} /> : <TopicHeatmap students={allStudents} />}<HeatmapLegend /></div>
               </section>
 
               <section style={{ marginBottom: isMobile ? '24px' : '32px' }}>
                 <div style={{ display: isMobile ? 'grid' : 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16, gap: 12, flexWrap: 'wrap', gridTemplateColumns: isMobile ? '1fr' : undefined }}>
-                  <h2 style={{ ...sectionHeadStyle, marginBottom: 0 }}>Uploaded Materials</h2>
-                  <SearchBox value={materialSearch} onChange={setMaterialSearch} placeholder="Search by title or teacher..." />
-                  <div style={{ display: 'flex', gap: 8 }}><button type="button" onClick={() => refetchMaterials()} style={refreshBtnStyle}><ArrowClockwise size={14} /> Refresh</button><button type="button" onClick={() => setView('materials')} style={ctaBtnStyle}><UploadSimple size={14} /> Upload</button></div>
+                  <h2 style={{ ...sectionHeadStyle, marginBottom: 0 }}>{t('Uploaded Materials')}</h2>
+                  <SearchBox value={materialSearch} onChange={setMaterialSearch} placeholder={t('Search by title or teacher...')} />
+                  <div style={{ display: 'flex', gap: 8 }}><button type="button" onClick={() => refetchMaterials()} style={refreshBtnStyle}><ArrowClockwise size={14} />{' '}{t('Refresh')}</button><button type="button" onClick={() => setView('materials')} style={ctaBtnStyle}><UploadSimple size={14} />{' '}{t('Upload')}</button></div>
                 </div>
                 {isMobile && (
                   <div style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-lg)', overflow: 'hidden' }}>
                     {!materials || materials.length === 0 ? (
-                      <div style={{ padding: '32px 20px', textAlign: 'center', color: 'var(--color-text-muted)' }}><FileText size={32} weight="duotone" color="var(--color-primary)" style={{ marginBottom: 8 }} /><div style={{ fontWeight: 600, marginBottom: 6, color: 'var(--color-text)' }}>No materials uploaded yet</div><div style={{ fontSize: '0.85rem', marginBottom: 16, maxWidth: 340, margin: '0 auto 16px' }}>Upload PDFs or images to expand the AI tutor curriculum for your class.</div><button type="button" onClick={() => setView('materials')} style={{ ...ctaBtnStyle, display: 'inline-flex' }}><UploadSimple size={14} /> Upload first material</button></div>
+                      <div style={{ padding: '32px 20px', textAlign: 'center', color: 'var(--color-text-muted)' }}><FileText size={32} weight="duotone" color="var(--color-primary)" style={{ marginBottom: 8 }} /><div style={{ fontWeight: 600, marginBottom: 6, color: 'var(--color-text)' }}>{t('No materials uploaded yet')}</div><div style={{ fontSize: '0.85rem', marginBottom: 16, maxWidth: 340, margin: '0 auto 16px' }}>{t('Upload PDFs or images to expand the AI tutor curriculum for your class.')}</div><button type="button" onClick={() => setView('materials')} style={{ ...ctaBtnStyle, display: 'inline-flex' }}><UploadSimple size={14} />{' '}{t('Upload first material')}</button></div>
                     ) : (
                       <div style={{ display: 'grid', gap: 10, padding: 10 }}>
-                        {filteredMaterials.length === 0 ? <div style={{ padding: 18, textAlign: 'center', color: 'var(--color-text-muted)' }}>No materials match your search.</div> : filteredMaterials.slice(0, 8).map((m) => (
+                        {filteredMaterials.length === 0 ? <div style={{ padding: 18, textAlign: 'center', color: 'var(--color-text-muted)' }}>{t('No materials match your search.')}</div> : filteredMaterials.slice(0, 8).map((m) => (
                           <article key={m.id} style={{ border: '1px solid var(--color-border)', borderRadius: 12, background: 'var(--color-surface-2)', padding: 12, display: 'grid', gap: 8 }}>
                             <div style={{ fontWeight: 800, wordBreak: 'break-word' }}>{m.title}</div>
-                            <div style={{ color: 'var(--color-text-muted)', fontSize: '0.84rem' }}>{m.subject || 'General'} - {m.page_count || 1} page{(m.page_count || 1) === 1 ? '' : 's'}</div>
+                            <div style={{ color: 'var(--color-text-muted)', fontSize: '0.84rem' }}>{m.subject || t('General')} - {tn(m.page_count || 1, '{count} page', '{count} pages')}</div>
                             <div style={{ color: 'var(--color-text-muted)', fontSize: '0.82rem' }}>{m.uploaded_by_username || m.uploaded_by_display_name || '-'} - {relativeTime(m.created_at)}</div>
                           </article>
                         ))}
@@ -1698,27 +1707,27 @@ export default function TeacherDashboard({ initialView = 'overview' }) {
                   </div>
                 )}
                 <div style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-lg)', overflow: 'hidden', display: isMobile ? 'none' : 'block' }}>
-                  {!materials || materials.length === 0 ? <div style={{ padding: '32px 20px', textAlign: 'center', color: 'var(--color-text-muted)' }}><FileText size={32} weight="duotone" color="var(--color-primary)" style={{ marginBottom: 8 }} /><div style={{ fontWeight: 600, marginBottom: 6, color: 'var(--color-text)' }}>No materials uploaded yet</div><div style={{ fontSize: '0.85rem', marginBottom: 16, maxWidth: 340, margin: '0 auto 16px' }}>Upload PDFs or images to expand the AI tutor curriculum for your class.</div><button type="button" onClick={() => setView('materials')} style={{ ...ctaBtnStyle, display: 'inline-flex' }}><UploadSimple size={14} /> Upload first material</button></div> : <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: isMobile ? '100%' : 760 }}><thead><tr style={{ borderBottom: '1px solid var(--color-border)' }}>{['Title', 'Subject', 'Pages', 'Uploaded by', 'Uploaded'].map(h => <th key={h} style={{ padding: '10px 14px', textAlign: 'left', fontSize: '0.8rem', color: 'var(--color-text-muted)', fontWeight: 600, whiteSpace: isMobile ? 'normal' : 'nowrap' }}>{h}</th>)}</tr></thead><tbody>{filteredMaterials.length === 0 ? <tr><td colSpan={5} style={{ padding: '18px 14px', textAlign: 'center', color: 'var(--color-text-muted)' }}>No materials match your search.</td></tr> : filteredMaterials.slice(0, 8).map((m, i) => <tr key={m.id} style={{ borderBottom: i < Math.min(filteredMaterials.length, 8) - 1 ? '1px solid var(--color-border)' : 'none' }}><td style={{ padding: '10px 14px', fontWeight: 500, maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.title}</td><td style={{ padding: '10px 14px', color: 'var(--color-text-muted)' }}>{m.subject || '—'}</td><td style={{ padding: '10px 14px', color: 'var(--color-text-muted)' }}>{m.page_count || 1}</td><td style={{ padding: '10px 14px', color: 'var(--color-text-muted)', whiteSpace: 'nowrap' }}>{m.uploaded_by_username || m.uploaded_by_display_name || '-'}</td><td style={{ padding: '10px 14px', color: 'var(--color-text-muted)', whiteSpace: 'nowrap' }}>{relativeTime(m.created_at)}</td></tr>)}</tbody></table>}
+                  {!materials || materials.length === 0 ? <div style={{ padding: '32px 20px', textAlign: 'center', color: 'var(--color-text-muted)' }}><FileText size={32} weight="duotone" color="var(--color-primary)" style={{ marginBottom: 8 }} /><div style={{ fontWeight: 600, marginBottom: 6, color: 'var(--color-text)' }}>{t('No materials uploaded yet')}</div><div style={{ fontSize: '0.85rem', marginBottom: 16, maxWidth: 340, margin: '0 auto 16px' }}>{t('Upload PDFs or images to expand the AI tutor curriculum for your class.')}</div><button type="button" onClick={() => setView('materials')} style={{ ...ctaBtnStyle, display: 'inline-flex' }}><UploadSimple size={14} />{' '}{t('Upload first material')}</button></div> : <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: isMobile ? '100%' : 760 }}><thead><tr style={{ borderBottom: '1px solid var(--color-border)' }}>{[tk('Title'), tk('Subject'), tk('Pages'), tk('Uploaded by'), tk('Uploaded')].map(h => <th key={h} style={{ padding: '10px 14px', textAlign: 'left', fontSize: '0.8rem', color: 'var(--color-text-muted)', fontWeight: 600, whiteSpace: isMobile ? 'normal' : 'nowrap' }}>{t(h)}</th>)}</tr></thead><tbody>{filteredMaterials.length === 0 ? <tr><td colSpan={5} style={{ padding: '18px 14px', textAlign: 'center', color: 'var(--color-text-muted)' }}>{t('No materials match your search.')}</td></tr> : filteredMaterials.slice(0, 8).map((m, i) => <tr key={m.id} style={{ borderBottom: i < Math.min(filteredMaterials.length, 8) - 1 ? '1px solid var(--color-border)' : 'none' }}><td style={{ padding: '10px 14px', fontWeight: 500, maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.title}</td><td style={{ padding: '10px 14px', color: 'var(--color-text-muted)' }}>{m.subject || '—'}</td><td style={{ padding: '10px 14px', color: 'var(--color-text-muted)' }}>{m.page_count || 1}</td><td style={{ padding: '10px 14px', color: 'var(--color-text-muted)', whiteSpace: 'nowrap' }}>{m.uploaded_by_username || m.uploaded_by_display_name || '-'}</td><td style={{ padding: '10px 14px', color: 'var(--color-text-muted)', whiteSpace: 'nowrap' }}>{relativeTime(m.created_at)}</td></tr>)}</tbody></table>}
                 </div>
               </section>
 
               <section style={{ marginBottom: isMobile ? '24px' : '32px' }}>
                 <div style={{ display: isMobile ? 'grid' : 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16, gap: 12, flexWrap: 'wrap', gridTemplateColumns: isMobile ? '1fr' : undefined }}>
-                  <h2 style={{ ...sectionHeadStyle, marginBottom: 0 }}>Teacher Quizzes</h2>
-                  <SearchBox value={quizSearch} onChange={setQuizSearch} placeholder="Search by title or teacher..." />
-                  <div style={{ display: 'flex', gap: 8 }}><button type="button" onClick={() => refetchQuizzes()} style={refreshBtnStyle}><ArrowClockwise size={14} /> Refresh</button><button type="button" onClick={() => setView('quiz-builder')} style={ctaBtnStyle}><Plus size={14} /> Create</button></div>
+                  <h2 style={{ ...sectionHeadStyle, marginBottom: 0 }}>{t('Teacher Quizzes')}</h2>
+                  <SearchBox value={quizSearch} onChange={setQuizSearch} placeholder={t('Search by title or teacher...')} />
+                  <div style={{ display: 'flex', gap: 8 }}><button type="button" onClick={() => refetchQuizzes()} style={refreshBtnStyle}><ArrowClockwise size={14} />{' '}{t('Refresh')}</button><button type="button" onClick={() => setView('quiz-builder')} style={ctaBtnStyle}><Plus size={14} />{' '}{t('Create')}</button></div>
                 </div>
                 {isMobile && (
                   <div style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-lg)', overflow: 'hidden' }}>
                     {!quizzes || quizzes.length === 0 ? (
-                      <div style={{ padding: '32px 20px', textAlign: 'center', color: 'var(--color-text-muted)' }}><ClipboardText size={32} weight="duotone" color="var(--color-primary)" style={{ marginBottom: 8 }} /><div style={{ fontWeight: 600, marginBottom: 6, color: 'var(--color-text)' }}>No quizzes yet</div><div style={{ fontSize: '0.85rem', marginBottom: 16, maxWidth: 340, margin: '0 auto 16px' }}>Create quizzes and assign them to your students to consolidate what you have taught.</div><button type="button" onClick={() => setView('quiz-builder')} style={{ ...ctaBtnStyle, display: 'inline-flex' }}><Plus size={14} /> Create first quiz</button></div>
+                      <div style={{ padding: '32px 20px', textAlign: 'center', color: 'var(--color-text-muted)' }}><ClipboardText size={32} weight="duotone" color="var(--color-primary)" style={{ marginBottom: 8 }} /><div style={{ fontWeight: 600, marginBottom: 6, color: 'var(--color-text)' }}>{t('No quizzes yet')}</div><div style={{ fontSize: '0.85rem', marginBottom: 16, maxWidth: 340, margin: '0 auto 16px' }}>{t('Create quizzes and assign them to your students to consolidate what you have taught.')}</div><button type="button" onClick={() => setView('quiz-builder')} style={{ ...ctaBtnStyle, display: 'inline-flex' }}><Plus size={14} />{' '}{t('Create first quiz')}</button></div>
                     ) : (
                       <div style={{ display: 'grid', gap: 10, padding: 10 }}>
-                        {filteredQuizzes.length === 0 ? <div style={{ padding: 18, textAlign: 'center', color: 'var(--color-text-muted)' }}>No quizzes match your search.</div> : filteredQuizzes.slice(0, 8).map((q) => (
+                        {filteredQuizzes.length === 0 ? <div style={{ padding: 18, textAlign: 'center', color: 'var(--color-text-muted)' }}>{t('No quizzes match your search.')}</div> : filteredQuizzes.slice(0, 8).map((q) => (
                           <article key={q.id} style={{ border: '1px solid var(--color-border)', borderRadius: 12, background: 'var(--color-surface-2)', padding: 12, display: 'grid', gap: 8 }}>
                             <div style={{ fontWeight: 800, wordBreak: 'break-word' }}>{q.title}</div>
-                            <div style={{ color: 'var(--color-text-muted)', fontSize: '0.84rem' }}>{q.subject || 'General'} - {Array.isArray(q.questions) ? q.questions.length : 'No'} questions</div>
-                            <div style={{ color: 'var(--color-text-muted)', fontSize: '0.82rem' }}>Created by {q.created_by_username || q.created_by_display_name || '-'} - {q.assigned_to === 'all' ? 'All students' : 'Selected students'}</div>
+                            <div style={{ color: 'var(--color-text-muted)', fontSize: '0.84rem' }}>{q.subject || t('General')} - {Array.isArray(q.questions) ? q.questions.length : t('No')}{' '}{t('questions')}</div>
+                            <div style={{ color: 'var(--color-text-muted)', fontSize: '0.82rem' }}>{t('Created by {name}', { name: q.created_by_username || q.created_by_display_name || '-' })} - {q.assigned_to === 'all' ? t('All students') : t('Selected students')}</div>
                           </article>
                         ))}
                       </div>
@@ -1726,15 +1735,15 @@ export default function TeacherDashboard({ initialView = 'overview' }) {
                   </div>
                 )}
                 <div style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-lg)', overflow: 'auto', display: isMobile ? 'none' : 'block' }}>
-                  {!quizzes || quizzes.length === 0 ? <div style={{ padding: '32px 20px', textAlign: 'center', color: 'var(--color-text-muted)' }}><ClipboardText size={32} weight="duotone" color="var(--color-primary)" style={{ marginBottom: 8 }} /><div style={{ fontWeight: 600, marginBottom: 6, color: 'var(--color-text)' }}>No quizzes yet</div><div style={{ fontSize: '0.85rem', marginBottom: 16, maxWidth: 340, margin: '0 auto 16px' }}>Create quizzes and assign them to your students to consolidate what you have taught.</div><button type="button" onClick={() => setView('quiz-builder')} style={{ ...ctaBtnStyle, display: 'inline-flex' }}><Plus size={14} /> Create first quiz</button></div> : <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: isMobile ? '100%' : 760 }}><thead><tr style={{ borderBottom: '1px solid var(--color-border)' }}>{['Title', 'Subject', 'Questions', 'Created by', 'Assigned to'].map(h => <th key={h} style={{ padding: '10px 14px', textAlign: 'left', fontSize: '0.8rem', color: 'var(--color-text-muted)', fontWeight: 600, whiteSpace: isMobile ? 'normal' : 'nowrap' }}>{h}</th>)}</tr></thead><tbody>{filteredQuizzes.length === 0 ? <tr><td colSpan={5} style={{ padding: '18px 14px', textAlign: 'center', color: 'var(--color-text-muted)' }}>No quizzes match your search.</td></tr> : filteredQuizzes.slice(0, 8).map((q, i) => <tr key={q.id} style={{ borderBottom: i < Math.min(filteredQuizzes.length, 8) - 1 ? '1px solid var(--color-border)' : 'none' }}><td style={{ padding: '10px 14px', fontWeight: 500, maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{q.title}</td><td style={{ padding: '10px 14px', color: 'var(--color-text-muted)' }}>{q.subject || '—'}</td><td style={{ padding: '10px 14px', color: 'var(--color-text-muted)' }}>{Array.isArray(q.questions) ? q.questions.length : '—'}</td><td style={{ padding: '10px 14px', color: 'var(--color-text-muted)', whiteSpace: 'nowrap' }}>{q.created_by_username || q.created_by_display_name || '-'}</td><td style={{ padding: '10px 14px', color: 'var(--color-text-muted)' }}>{q.assigned_to === 'all' ? 'All students' : 'Selected'}</td></tr>)}</tbody></table>}
+                  {!quizzes || quizzes.length === 0 ? <div style={{ padding: '32px 20px', textAlign: 'center', color: 'var(--color-text-muted)' }}><ClipboardText size={32} weight="duotone" color="var(--color-primary)" style={{ marginBottom: 8 }} /><div style={{ fontWeight: 600, marginBottom: 6, color: 'var(--color-text)' }}>{t('No quizzes yet')}</div><div style={{ fontSize: '0.85rem', marginBottom: 16, maxWidth: 340, margin: '0 auto 16px' }}>{t('Create quizzes and assign them to your students to consolidate what you have taught.')}</div><button type="button" onClick={() => setView('quiz-builder')} style={{ ...ctaBtnStyle, display: 'inline-flex' }}><Plus size={14} />{' '}{t('Create first quiz')}</button></div> : <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: isMobile ? '100%' : 760 }}><thead><tr style={{ borderBottom: '1px solid var(--color-border)' }}>{[tk('Title'), tk('Subject'), tk('Questions'), tk('Created by'), tk('Assigned to')].map(h => <th key={h} style={{ padding: '10px 14px', textAlign: 'left', fontSize: '0.8rem', color: 'var(--color-text-muted)', fontWeight: 600, whiteSpace: isMobile ? 'normal' : 'nowrap' }}>{t(h)}</th>)}</tr></thead><tbody>{filteredQuizzes.length === 0 ? <tr><td colSpan={5} style={{ padding: '18px 14px', textAlign: 'center', color: 'var(--color-text-muted)' }}>{t('No quizzes match your search.')}</td></tr> : filteredQuizzes.slice(0, 8).map((q, i) => <tr key={q.id} style={{ borderBottom: i < Math.min(filteredQuizzes.length, 8) - 1 ? '1px solid var(--color-border)' : 'none' }}><td style={{ padding: '10px 14px', fontWeight: 500, maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{q.title}</td><td style={{ padding: '10px 14px', color: 'var(--color-text-muted)' }}>{q.subject || '—'}</td><td style={{ padding: '10px 14px', color: 'var(--color-text-muted)' }}>{Array.isArray(q.questions) ? q.questions.length : '—'}</td><td style={{ padding: '10px 14px', color: 'var(--color-text-muted)', whiteSpace: 'nowrap' }}>{q.created_by_username || q.created_by_display_name || '-'}</td><td style={{ padding: '10px 14px', color: 'var(--color-text-muted)' }}>{q.assigned_to === 'all' ? t('All students') : t('Selected')}</td></tr>)}</tbody></table>}
                 </div>
               </section>
 
               <section>
-                <h2 style={sectionHeadStyle}>All Students</h2>
+                <h2 style={sectionHeadStyle}>{t('All Students')}</h2>
                 {isMobile && (
                   <div style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-lg)', overflow: 'hidden' }}>
-                    {isLoading ? <p style={{ padding: 16, color: 'var(--color-text-muted)' }}>Loading...</p> : allStudents.length === 0 ? <div style={{ padding: '40px 24px', textAlign: 'center', color: 'var(--color-text-muted)' }}><ChalkboardTeacher size={36} weight="duotone" color="var(--color-primary)" style={{ marginBottom: 10 }} /><div style={{ fontWeight: 700, fontSize: '1.05rem', marginBottom: 8, color: 'var(--color-text)' }}>No students yet</div><div style={{ fontSize: '0.9rem', maxWidth: 380, margin: '0 auto', lineHeight: 1.6 }}>Use Connect Students to show the current QR code and classroom address for your WiFi hotspot.</div></div> : (
+                    {isLoading ? <p style={{ padding: 16, color: 'var(--color-text-muted)' }}>{t('Loading...')}</p> : allStudents.length === 0 ? <div style={{ padding: '40px 24px', textAlign: 'center', color: 'var(--color-text-muted)' }}><ChalkboardTeacher size={36} weight="duotone" color="var(--color-primary)" style={{ marginBottom: 10 }} /><div style={{ fontWeight: 700, fontSize: '1.05rem', marginBottom: 8, color: 'var(--color-text)' }}>{t('No students yet')}</div><div style={{ fontSize: '0.9rem', maxWidth: 380, margin: '0 auto', lineHeight: 1.6 }}>{t('Use Connect Students to show the current QR code and classroom address for your WiFi hotspot.')}</div></div> : (
                       <div style={{ display: 'grid', gap: 10, padding: 10 }}>
                         {allStudents.map((s) => (
                           <button key={s.id} type="button" onClick={() => navigate(`/teacher/student/${s.id}`)} style={{ border: '1px solid var(--color-border)', borderRadius: 12, background: 'var(--color-surface-2)', padding: 12, display: 'grid', gap: 8, textAlign: 'left', cursor: 'pointer', color: 'var(--color-text)' }}>
@@ -1744,9 +1753,9 @@ export default function TeacherDashboard({ initialView = 'overview' }) {
                               {s.mastery_summary?.length > 0 ? <MasteryBadge level={s.mastery_summary[0]?.level} /> : null}
                             </div>
                             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, color: 'var(--color-text-muted)', fontSize: '0.84rem' }}>
-                              <span>{s.language}</span>
-                              <span>Grade {s.grade_level}</span>
-                              <span>{Math.round((s.mastery_avg || 0) * 100)}% avg mastery</span>
+                              <span>{languageName(s.language, s.language)}</span>
+                              <span>{gradeLabel(s.grade_level)}</span>
+                              <span>{t('{percent}% avg mastery', { percent: Math.round((s.mastery_avg || 0) * 100) })}</span>
                             </div>
                             <div style={{ color: 'var(--color-text-muted)', fontSize: '0.82rem' }}>{relativeTime(s.last_active)}</div>
                           </button>
@@ -1756,7 +1765,7 @@ export default function TeacherDashboard({ initialView = 'overview' }) {
                   </div>
                 )}
                 <div style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-lg)', overflow: 'hidden', overflowX: 'auto', display: isMobile ? 'none' : 'block' }}>
-                  {isLoading ? <p style={{ padding: 16, color: 'var(--color-text-muted)' }}>Loading...</p> : allStudents.length === 0 ? <div style={{ padding: '40px 24px', textAlign: 'center', color: 'var(--color-text-muted)' }}><ChalkboardTeacher size={36} weight="duotone" color="var(--color-primary)" style={{ marginBottom: 10 }} /><div style={{ fontWeight: 700, fontSize: '1.05rem', marginBottom: 8, color: 'var(--color-text)' }}>No students yet</div><div style={{ fontSize: '0.9rem', maxWidth: 380, margin: '0 auto', lineHeight: 1.6 }}>Use Connect Students to show the current QR code and classroom address for your WiFi hotspot.</div></div> : <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 540 }}><thead><tr style={{ borderBottom: '1px solid var(--color-border)' }}>{['', 'Name', 'Language', 'Grade', 'Mastery Avg', 'Level', 'Last Active'].map(h => <th key={h} style={{ padding: '12px 14px', textAlign: 'left', fontSize: '0.8rem', color: 'var(--color-text-muted)', fontWeight: 600, whiteSpace: 'nowrap' }}>{h}</th>)}</tr></thead><tbody>{allStudents.map((s, i) => <tr key={s.id} onClick={() => navigate(`/teacher/student/${s.id}`)} style={{ borderBottom: i < allStudents.length - 1 ? '1px solid var(--color-border)' : 'none', cursor: 'pointer' }} onMouseEnter={e => { e.currentTarget.style.background = 'var(--color-surface-2)' }} onMouseLeave={e => { e.currentTarget.style.background = '' }}><td style={{ padding: '12px 8px 12px 14px', width: 30 }}><AlertDot alerts={s.alerts} /></td><td style={{ padding: '12px 14px', fontWeight: 600, whiteSpace: 'nowrap' }}>{s.name}</td><td style={{ padding: '12px 14px', color: 'var(--color-text-muted)' }}>{s.language}</td><td style={{ padding: '12px 14px', color: 'var(--color-text-muted)' }}>{s.grade_level}</td><td style={{ padding: '12px 14px' }}>{Math.round((s.mastery_avg || 0) * 100)}%</td><td style={{ padding: '12px 14px' }}>{s.mastery_summary?.length > 0 ? <MasteryBadge level={s.mastery_summary[0]?.level} /> : <span style={{ color: 'var(--color-text-hint)' }}>—</span>}</td><td style={{ padding: '12px 14px', color: 'var(--color-text-muted)', whiteSpace: 'nowrap' }}>{relativeTime(s.last_active)}</td></tr>)}</tbody></table>}
+                  {isLoading ? <p style={{ padding: 16, color: 'var(--color-text-muted)' }}>{t('Loading...')}</p> : allStudents.length === 0 ? <div style={{ padding: '40px 24px', textAlign: 'center', color: 'var(--color-text-muted)' }}><ChalkboardTeacher size={36} weight="duotone" color="var(--color-primary)" style={{ marginBottom: 10 }} /><div style={{ fontWeight: 700, fontSize: '1.05rem', marginBottom: 8, color: 'var(--color-text)' }}>{t('No students yet')}</div><div style={{ fontSize: '0.9rem', maxWidth: 380, margin: '0 auto', lineHeight: 1.6 }}>{t('Use Connect Students to show the current QR code and classroom address for your WiFi hotspot.')}</div></div> : <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 540 }}><thead><tr style={{ borderBottom: '1px solid var(--color-border)' }}>{['', tk('Name'), tk('Language'), tk('Grade'), tk('Mastery Avg'), tk('Level'), tk('Last Active')].map(h => <th key={h} style={{ padding: '12px 14px', textAlign: 'left', fontSize: '0.8rem', color: 'var(--color-text-muted)', fontWeight: 600, whiteSpace: 'nowrap' }}>{t(h)}</th>)}</tr></thead><tbody>{allStudents.map((s, i) => <tr key={s.id} onClick={() => navigate(`/teacher/student/${s.id}`)} style={{ borderBottom: i < allStudents.length - 1 ? '1px solid var(--color-border)' : 'none', cursor: 'pointer' }} onMouseEnter={e => { e.currentTarget.style.background = 'var(--color-surface-2)' }} onMouseLeave={e => { e.currentTarget.style.background = '' }}><td style={{ padding: '12px 8px 12px 14px', width: 30 }}><AlertDot alerts={s.alerts} /></td><td style={{ padding: '12px 14px', fontWeight: 600, whiteSpace: 'nowrap' }}>{s.name}</td><td style={{ padding: '12px 14px', color: 'var(--color-text-muted)' }}>{languageName(s.language, s.language)}</td><td style={{ padding: '12px 14px', color: 'var(--color-text-muted)' }}>{gradeLabel(s.grade_level)}</td><td style={{ padding: '12px 14px' }}>{Math.round((s.mastery_avg || 0) * 100)}%</td><td style={{ padding: '12px 14px' }}>{s.mastery_summary?.length > 0 ? <MasteryBadge level={s.mastery_summary[0]?.level} /> : <span style={{ color: 'var(--color-text-hint)' }}>—</span>}</td><td style={{ padding: '12px 14px', color: 'var(--color-text-muted)', whiteSpace: 'nowrap' }}>{relativeTime(s.last_active)}</td></tr>)}</tbody></table>}
                 </div>
               </section>
             </div>
@@ -1766,7 +1775,7 @@ export default function TeacherDashboard({ initialView = 'overview' }) {
 
       {calendarOpen && <TeacherCalendarModal onClose={() => setCalendarOpen(false)} />}
 
-      <button ref={chatBtnRef} onClick={() => setChatOpen(o => !o)} title="OptiLearn Assistant" style={{ position: 'fixed', bottom: 24, right: 24, zIndex: 1000, width: 56, height: 56, borderRadius: '50%', background: 'var(--color-primary)', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', boxShadow: '0 4px 14px rgba(42,141,191,0.42)', transition: 'transform 0.15s, box-shadow 0.15s' }} onMouseEnter={e => { e.currentTarget.style.transform = 'scale(1.07)'; e.currentTarget.style.boxShadow = '0 6px 20px rgba(42,141,191,0.5)' }} onMouseLeave={e => { e.currentTarget.style.transform = ''; e.currentTarget.style.boxShadow = '0 4px 14px rgba(42,141,191,0.42)' }}>
+      <button ref={chatBtnRef} onClick={() => setChatOpen(o => !o)} title={t('OptiLearn Assistant')} style={{ position: 'fixed', bottom: 24, right: 24, zIndex: 1000, width: 56, height: 56, borderRadius: '50%', background: 'var(--color-primary)', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', boxShadow: '0 4px 14px rgba(42,141,191,0.42)', transition: 'transform 0.15s, box-shadow 0.15s' }} onMouseEnter={e => { e.currentTarget.style.transform = 'scale(1.07)'; e.currentTarget.style.boxShadow = '0 6px 20px rgba(42,141,191,0.5)' }} onMouseLeave={e => { e.currentTarget.style.transform = ''; e.currentTarget.style.boxShadow = '0 4px 14px rgba(42,141,191,0.42)' }}>
         <Sparkle size={24} weight="fill" />
       </button>
 
@@ -1795,13 +1804,13 @@ export default function TeacherDashboard({ initialView = 'overview' }) {
         <div ref={chatPanelRef} style={{ position: 'fixed', bottom: isMobile ? 82 : 90, right: isMobile ? 12 : 24, left: isMobile ? 12 : 'auto', zIndex: 999, width: isMobile ? 'auto' : 380, height: isMobile ? 'min(520px, calc(100dvh - 112px))' : 520, background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 16, boxShadow: '0 8px 32px rgba(0,0,0,0.16)', display: 'flex', flexDirection: 'column', animation: 'olSlideUp 0.2s ease-out' }}>
           <div style={{ height: 48, display: 'flex', alignItems: 'center', gap: 8, padding: '0 14px', borderBottom: '1px solid var(--color-border)', flexShrink: 0, background: 'var(--color-surface)', borderRadius: '16px 16px 0 0' }}>
             <Sparkle size={18} weight="fill" color="var(--color-primary)" />
-            <span style={{ fontWeight: 700, fontSize: '0.9rem', flex: 1, color: 'var(--color-text)' }}>OptiLearn Assistant</span>
+            <span style={{ fontWeight: 700, fontSize: '0.9rem', flex: 1, color: 'var(--color-text)' }}>{t('OptiLearn Assistant')}</span>
             {e4bAvailable && (<div style={{ display: 'flex', borderRadius: 20, border: '1px solid var(--color-border)', overflow: 'hidden', fontSize: '0.73rem' }}>{['fast', 'deep'].map(mode => (<button key={mode} onClick={() => setModelPref(mode)} style={{ padding: '3px 11px', border: 'none', cursor: 'pointer', fontWeight: 600, background: modelPref === mode ? 'var(--color-primary)' : 'transparent', color: modelPref === mode ? '#fff' : 'var(--color-text-muted)', textTransform: 'capitalize' }}>{mode.charAt(0).toUpperCase() + mode.slice(1)}</button>))}</div>)}
             <button onClick={() => setChatOpen(false)} style={{ border: 'none', background: 'none', cursor: 'pointer', color: 'var(--color-text-muted)', display: 'flex', alignItems: 'center', padding: 4 }}><X size={18} /></button>
           </div>
           <div style={{ flex: 1, overflowY: 'auto', padding: '10px 10px 4px' }}>{chatMessages.map((msg, i) => (<div key={i} style={{ background: msg.role === 'user' ? 'var(--accent-soft)' : 'var(--color-surface-2)', borderRadius: 8, padding: '10px 12px', marginBottom: 8, fontSize: '0.87rem', lineHeight: 1.55, color: 'var(--color-text)', wordBreak: 'break-word' }}>{msg.role === 'assistant' && !msg.content && msg.streaming ? <span style={{ color: 'var(--color-primary)', display: 'inline-flex', alignItems: 'center' }}><Spinner size={16} /></span> : msg.role === 'assistant' ? renderMarkdown(msg.content) : msg.content}</div>))}<div ref={chatEndRef} /></div>
           <div style={{ height: 56, display: 'flex', alignItems: 'center', borderTop: '1px solid var(--color-border)', padding: '0 8px 0 14px', flexShrink: 0, gap: 6, background: 'var(--color-surface)', borderRadius: '0 0 16px 16px' }}>
-            <input value={chatInput} onChange={e => setChatInput(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendChatMessage() } }} disabled={chatStreaming} placeholder="Ask anything..." style={{ flex: 1, border: 'none', outline: 'none', fontSize: '0.87rem', background: 'transparent', color: 'var(--color-text)' }} />
+            <input value={chatInput} onChange={e => setChatInput(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendChatMessage() } }} disabled={chatStreaming} placeholder={t('Ask anything...')} style={{ flex: 1, border: 'none', outline: 'none', fontSize: '0.87rem', background: 'transparent', color: 'var(--color-text)' }} />
             <button onClick={sendChatMessage} disabled={chatStreaming || !chatInput.trim()} style={{ width: 36, height: 36, borderRadius: '50%', border: 'none', background: chatInput.trim() && !chatStreaming ? 'var(--color-primary)' : 'var(--color-surface-2)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, transition: 'background 0.15s', cursor: chatInput.trim() && !chatStreaming ? 'pointer' : 'default' }}><ArrowRight size={16} weight="bold" /></button>
           </div>
         </div>
@@ -1814,10 +1823,10 @@ export default function TeacherDashboard({ initialView = 'overview' }) {
 
 function HeatmapLegend() {
   const items = [
-    { color: '#E24B4A', label: 'Needs support (0–39%)' },
-    { color: '#EF9F27', label: 'Developing (40–74%)' },
-    { color: '#639922', label: 'Advanced (75–100%)' },
-    { color: '#AAAAAA', label: 'No data' },
+    { color: '#E24B4A', label: t('Needs support (0–39%)') },
+    { color: '#EF9F27', label: t('Developing (40–74%)') },
+    { color: '#639922', label: t('Advanced (75–100%)') },
+    { color: '#AAAAAA', label: t('No data') },
   ]
   return (
     <div style={{
@@ -1843,7 +1852,7 @@ function HeatmapFromApi({ data }) {
   if (!topics?.length) {
     return (
       <div style={{ textAlign: 'center', padding: '24px 0', color: 'var(--color-text-hint)', fontSize: '0.9rem' }}>
-        No topic data yet — students will appear here after their first quiz.
+        {t('No topic data yet — students will appear here after their first quiz.')}
       </div>
     )
   }
@@ -1861,17 +1870,17 @@ function HeatmapFromApi({ data }) {
               textAlign: 'left', fontSize: '0.72rem', color: 'var(--color-text-muted)',
               fontWeight: 600, borderBottom: '2px solid var(--color-border)',
             }}>
-              Student
+              {t('Student')}
             </th>
-            {topics.map(t => (
-              <th key={t} style={{
+            {topics.map(topic => (
+              <th key={topic} style={{
                 width: COL_W, minWidth: COL_W, maxWidth: COL_W,
                 padding: '6px 4px', textAlign: 'center',
                 fontSize: '0.7rem', color: 'var(--color-text-muted)', fontWeight: 600,
                 borderBottom: '2px solid var(--color-border)',
                 overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-              }} title={t}>
-                {t}
+              }} title={topic}>
+                {topic}
               </th>
             ))}
           </tr>
@@ -1891,7 +1900,7 @@ function HeatmapFromApi({ data }) {
                 const pct = cell?.value != null ? Math.round((cell.value || 0) * 100) : null
                 return (
                   <td key={ci}
-                    title={`${s.name} — ${topics[ci]}: ${pct !== null ? pct + '%' : 'no data'}`}
+                    title={`${s.name} — ${topics[ci]}: ${pct !== null ? pct + '%' : t('no data')}`}
                     style={{
                       height: 34, textAlign: 'center', verticalAlign: 'middle',
                       background: COLOR_MAP[cell?.color || 'grey'],

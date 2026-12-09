@@ -28,6 +28,8 @@ import { useAuth } from '../context/AuthContext'
 import { useTheme } from '../context/ThemeContext'
 import NetworkStatusPill from './NetworkStatusPill'
 import GetAppBanner from './GetAppBanner'
+import UiLanguageSwitch from './UiLanguageSwitch'
+import { gradeLabel, languageName, t, tk } from '../i18n'
 
 function ChangePinModal({ studentId, onClose }) {
   const [form, setForm] = useState({ current_pin: '', new_pin: '', confirm_pin: '' })
@@ -43,15 +45,15 @@ function ChangePinModal({ studentId, onClose }) {
     e.preventDefault()
     setError('')
     if (!form.current_pin || !form.new_pin || !form.confirm_pin) {
-      setError('Please complete every field.')
+      setError(t('Please complete every field.'))
       return
     }
     if (!/^\d{4}$/.test(form.new_pin)) {
-      setError('New PIN must be exactly 4 digits.')
+      setError(t('New PIN must be exactly 4 digits.'))
       return
     }
     if (form.new_pin !== form.confirm_pin) {
-      setError('New PINs do not match.')
+      setError(t('New PINs do not match.'))
       return
     }
     setSaving(true)
@@ -60,7 +62,7 @@ function ChangePinModal({ studentId, onClose }) {
       setDone(true)
       setTimeout(onClose, 1200)
     } catch (err) {
-      setError(err.message || 'PIN could not be updated.')
+      setError(err.message || t('PIN could not be updated.'))
       setSaving(false)
     }
   }
@@ -85,23 +87,23 @@ function ChangePinModal({ studentId, onClose }) {
           <span style={{ width: 38, height: 38, borderRadius: 10, background: 'var(--accent-soft)', display: 'grid', placeItems: 'center', color: 'var(--accent)' }}>
             <Key size={18} weight="duotone" />
           </span>
-          <h2 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700 }}>Change PIN</h2>
+          <h2 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700 }}>{t('Change PIN')}</h2>
           <button type="button" onClick={onClose} style={{ marginLeft: 'auto', border: 'none', background: 'transparent', color: 'var(--text-muted)', cursor: 'pointer', display: 'flex', alignItems: 'center' }}>
             <X size={18} />
           </button>
         </div>
 
         {done ? (
-          <div style={{ textAlign: 'center', padding: '12px 0', color: 'var(--success)', fontWeight: 700 }}>PIN updated!</div>
+          <div style={{ textAlign: 'center', padding: '12px 0', color: 'var(--success)', fontWeight: 700 }}>{t('PIN updated!')}</div>
         ) : (
           <>
             {[
-              ['current_pin', 'Current PIN'],
-              ['new_pin', 'New PIN'],
-              ['confirm_pin', 'Confirm new PIN'],
+              ['current_pin', tk('Current PIN')],
+              ['new_pin', tk('New PIN')],
+              ['confirm_pin', tk('Confirm new PIN')],
             ].map(([key, label]) => (
               <label key={key} style={{ display: 'grid', gap: 6, fontSize: '0.83rem', color: 'var(--text-muted)', fontWeight: 600 }}>
-                {label}
+                {t(label)}
                 <input
                   type="text"
                   inputMode="numeric"
@@ -116,7 +118,7 @@ function ChangePinModal({ studentId, onClose }) {
             ))}
             {error && <div style={{ color: 'var(--danger)', fontSize: '0.84rem' }}>{error}</div>}
             <button type="submit" disabled={saving} style={{ minHeight: 44, borderRadius: 12, border: 'none', background: 'var(--accent)', color: '#fff', fontWeight: 700, cursor: saving ? 'default' : 'pointer', opacity: saving ? 0.72 : 1, fontSize: '0.95rem' }}>
-              {saving ? 'Updating…' : 'Update PIN'}
+              {saving ? t('Updating…') : t('Update PIN')}
             </button>
           </>
         )}
@@ -126,21 +128,21 @@ function ChangePinModal({ studentId, onClose }) {
 }
 
 const NAV_ITEMS = [
-  { to: '', label: 'Home', Icon: House, end: true, key: 'home' },
-  { to: 'courses', label: 'Courses', Icon: BookOpen, key: 'courses' },
-  { to: 'assignments', label: 'Assignments', Icon: ListChecks, key: 'assignments' },
-  { to: 'grades', label: 'Grades', Icon: ChartBar, key: 'grades' },
-  { to: 'calendar', label: 'Calendar', Icon: CalendarDots, key: 'calendar' },
-  { to: 'announcements', label: 'Updates', Icon: Megaphone, key: 'announcements' },
+  { to: '', label: tk('Home'), Icon: House, end: true, key: 'home' },
+  { to: 'courses', label: tk('Courses'), Icon: BookOpen, key: 'courses' },
+  { to: 'assignments', label: tk('Assignments'), Icon: ListChecks, key: 'assignments' },
+  { to: 'grades', label: tk('Grades'), Icon: ChartBar, key: 'grades' },
+  { to: 'calendar', label: tk('Calendar'), Icon: CalendarDots, key: 'calendar' },
+  { to: 'announcements', label: tk('Updates'), Icon: Megaphone, key: 'announcements' },
 ]
 
 const EXTRA_ITEMS = [
-  { suffix: '/session', label: 'AI Tutor', Icon: ChatsCircle },
-  { suffix: '/translate-learn', label: 'Translate & Learn', Icon: BookOpen },
-  { suffix: '/live-translator', label: 'Live Class', Icon: Radio },
+  { suffix: '/session', label: tk('AI Tutor'), Icon: ChatsCircle },
+  { suffix: '/translate-learn', label: tk('Translate & Learn'), Icon: BookOpen },
+  { suffix: '/live-translator', label: tk('Live Class'), Icon: Radio },
 ]
 
-const LIVE_QUIZ_ITEM = { to: '/join', label: 'Join Live Quiz', Icon: GameController }
+const LIVE_QUIZ_ITEM = { to: '/join', label: tk('Join Live Quiz'), Icon: GameController }
 
 export function avatarColor(name) {
   const palette = ['#4ca8d9', '#4fbc99', '#6fa8f3', '#4f9fce', '#7fb89f', '#82a3d4']
@@ -164,7 +166,7 @@ function NavButton({ to, end, Icon, label, onClick }) {
       to={to}
       end={end}
       onClick={onClick}
-      title={label}
+      title={t(label)}
       style={({ isActive }) => ({
         display: 'grid',
         gridTemplateColumns: '66px 1fr',
@@ -181,7 +183,7 @@ function NavButton({ to, end, Icon, label, onClick }) {
       <span className="icon-only" style={{ borderColor: 'transparent', width: 52, height: 52, borderRadius: 14 }}>
         <Icon size={22} weight="duotone" />
       </span>
-      <span style={{ fontWeight: 600, fontSize: '1rem', lineHeight: 1.2 }}>{label}</span>
+      <span style={{ fontWeight: 600, fontSize: '1rem', lineHeight: 1.2 }}>{t(label)}</span>
     </NavLink>
   )
 }
@@ -230,7 +232,7 @@ function Sidebar({ studentId, student, onNavigate }) {
         </span>
         <div>
           <div style={{ fontWeight: 800, letterSpacing: '0.02em' }}>OptiLearn</div>
-          <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>Accessible Education</div>
+          <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>{t('Accessible Education')}</div>
         </div>
       </div>
 
@@ -251,8 +253,8 @@ function Sidebar({ studentId, student, onNavigate }) {
           {getInitials(student?.name)}
         </div>
         <div style={{ minWidth: 0 }}>
-          <div style={{ fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{student?.name || 'Student'}</div>
-          <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>Grade {student?.grade_level || '-'} - {student?.language?.toUpperCase() || '--'}</div>
+          <div style={{ fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{student?.name || t('Student')}</div>
+          <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>{gradeLabel(student?.grade_level) || '-'} - {student?.language ? languageName(student.language, student.language.toUpperCase()) : '--'}</div>
         </div>
       </div>
 
@@ -260,7 +262,7 @@ function Sidebar({ studentId, student, onNavigate }) {
         <NetworkStatusPill variant="inline" fullWidth dropdownAlign="left" />
       </div>
 
-      <nav style={{ display: 'flex', flexDirection: 'column', gap: 10 }} aria-label="Student navigation">
+      <nav style={{ display: 'flex', flexDirection: 'column', gap: 10 }} aria-label={t('Student navigation')}>
         {primaryLinks.map(({ route, end, label, Icon, key }) => (
           <NavButton key={key} to={route} end={end} label={label} Icon={Icon} onClick={onNavigate} />
         ))}
@@ -273,17 +275,18 @@ function Sidebar({ studentId, student, onNavigate }) {
 
       <div style={{ marginTop: 'auto', display: 'grid', gap: 10 }}>
         <GetAppBanner compact />
-        <button type="button" onClick={() => { setFontDraft(fontChoice); setFontModalOpen(true) }} className="pill-button" aria-label="Dyslexia-friendly font">
+        <UiLanguageSwitch compact style={{ justifySelf: 'stretch', justifyContent: 'space-between' }} />
+        <button type="button" onClick={() => { setFontDraft(fontChoice); setFontModalOpen(true) }} className="pill-button" aria-label={t('Dyslexia-friendly font')}>
           <TextAa size={18} weight="duotone" />
-          <span>Dyslexia-friendly font</span>
+          <span>{t('Dyslexia-friendly font')}</span>
         </button>
-        <button type="button" onClick={toggleTheme} className="pill-button" aria-label="Toggle theme">
+        <button type="button" onClick={toggleTheme} className="pill-button" aria-label={t('Toggle theme')}>
           {theme === 'dark' ? <Sun size={18} weight="duotone" /> : <Moon size={18} weight="duotone" />}
-          <span>{theme === 'dark' ? 'Light' : 'Dark'}</span>
+          <span>{theme === 'dark' ? t('Light') : t('Dark')}</span>
         </button>
         <button type="button" className="pill-button" onClick={() => setPinOpen(true)}>
           <Key size={18} weight="duotone" />
-          <span>Change PIN</span>
+          <span>{t('Change PIN')}</span>
         </button>
         <button
           type="button"
@@ -294,7 +297,7 @@ function Sidebar({ studentId, student, onNavigate }) {
           }}
         >
           <SignOut size={18} weight="duotone" />
-          <span>Sign Out</span>
+          <span>{t('Sign Out')}</span>
         </button>
       </div>
 
@@ -311,7 +314,7 @@ function Sidebar({ studentId, student, onNavigate }) {
               <span style={{ width: 38, height: 38, borderRadius: 10, background: 'var(--accent-soft)', display: 'grid', placeItems: 'center', color: 'var(--accent)' }}>
                 <TextAa size={18} weight="duotone" />
               </span>
-              <h2 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700 }}>Dyslexia-friendly font</h2>
+              <h2 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700 }}>{t('Dyslexia-friendly font')}</h2>
               <button type="button" onClick={() => setFontModalOpen(false)} style={{ marginLeft: 'auto', border: 'none', background: 'transparent', color: 'var(--text-muted)', cursor: 'pointer', display: 'flex', alignItems: 'center' }}>
                 <X size={18} />
               </button>
@@ -326,7 +329,7 @@ function Sidebar({ studentId, student, onNavigate }) {
                   checked={fontDraft === 'default'}
                   onChange={() => setFontDraft('default')}
                 />
-                <span>Default UI font</span>
+                <span>{t('Default UI font')}</span>
               </label>
               <label style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', border: '1px solid var(--border)', borderRadius: 12, background: 'var(--surface-soft)', cursor: 'pointer' }}>
                 <input
@@ -336,16 +339,16 @@ function Sidebar({ studentId, student, onNavigate }) {
                   checked={fontDraft === 'opendyslexia'}
                   onChange={() => setFontDraft('opendyslexia')}
                 />
-                <span>OpenDyslexia font</span>
+                <span>{t('OpenDyslexia font')}</span>
               </label>
             </div>
 
             <div style={{ display: 'flex', gap: 10 }}>
               <button type="button" onClick={() => setFontModalOpen(false)} style={{ minHeight: 44, borderRadius: 12, border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text)', fontWeight: 700, cursor: 'pointer', flex: 1 }}>
-                Cancel
+                {t('Cancel')}
               </button>
               <button type="button" onClick={() => { applyFontChoice(fontDraft); setFontModalOpen(false) }} style={{ minHeight: 44, borderRadius: 12, border: 'none', background: 'var(--accent)', color: '#fff', fontWeight: 700, cursor: 'pointer', flex: 1 }}>
-                Save
+                {t('Save')}
               </button>
             </div>
           </div>
@@ -390,10 +393,9 @@ export default function StudentLayout() {
         padding: 20px;
       ">
         <div style="max-width: 520px;">
-          <h1 style="font-size: 1.5rem; margin-bottom: 16px;">You can now close this window</h1>
+          <h1 style="font-size: 1.5rem; margin-bottom: 16px;">${t('You can now close this window')}</h1>
           <p style="color: var(--text-muted); margin: 0; line-height: 1.6;">
-            If this did not close automatically, press <strong>Ctrl+W</strong> (Windows/Linux) or <strong>Cmd+W</strong> (Mac),
-            or use your device controls to exit the app.
+            ${t('If this did not close automatically, press {windowsKeys} (Windows/Linux) or {macKeys} (Mac), or use your device controls to exit the app.', { windowsKeys: '<strong>Ctrl+W</strong>', macKeys: '<strong>Cmd+W</strong>' })}
           </p>
         </div>
       </div>
@@ -546,18 +548,18 @@ export default function StudentLayout() {
             borderBottom: '1px solid #ffe0a3',
           }}
         >
-          Connection lost - your work is saved
+          {t('Connection lost - your work is saved')}
         </div>
       )}
       <button 
         className="quick-exit"
         onClick={handleQuickExit}
         type="button"
-        title="Quick exit to a neutral page"
+        title={t('Quick exit to a neutral page')}
         style={{ border: 'none', cursor: 'pointer' }}
       >
         <DoorOpen size={16} weight="bold" />
-        <span>Quick Exit</span>
+        <span>{t('Quick Exit')}</span>
       </button>
 
       {!isMobile && (
@@ -587,10 +589,10 @@ export default function StudentLayout() {
               gap: 8,
             }}
           >
-            <button className="icon-only" onClick={() => setMenuOpen(true)} aria-label="Open menu">
+            <button className="icon-only" onClick={() => setMenuOpen(true)} aria-label={t('Open menu')}>
               <List size={20} weight="bold" />
             </button>
-            <div style={{ fontWeight: 700, flex: 1 }}>Student Space</div>
+            <div style={{ fontWeight: 700, flex: 1 }}>{t('Student Space')}</div>
             <span className="icon-only" aria-hidden>
               <Sparkle size={18} weight="duotone" />
             </span>
@@ -618,7 +620,7 @@ export default function StudentLayout() {
                 overflowY: 'auto',
               }}
             >
-              <button className="icon-only" style={{ margin: 14 }} onClick={() => setMenuOpen(false)} aria-label="Close menu">
+              <button className="icon-only" style={{ margin: 14 }} onClick={() => setMenuOpen(false)} aria-label={t('Close menu')}>
                 <X size={20} weight="bold" />
               </button>
               <Sidebar student={student} studentId={studentId} onNavigate={() => setMenuOpen(false)} />
@@ -674,7 +676,7 @@ export default function StudentLayout() {
               }}>
                 <DoorOpen size={22} weight="duotone" />
               </div>
-              <h2 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700, color: 'var(--text)' }}>Exit OptiLearn?</h2>
+              <h2 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700, color: 'var(--text)' }}>{t('Exit OptiLearn?')}</h2>
             </div>
 
             <p style={{
@@ -683,7 +685,7 @@ export default function StudentLayout() {
               color: 'var(--text-muted)',
               lineHeight: '1.5',
             }}>
-              Are you okay? If you need help, please contact your teacher before leaving.
+              {t('Are you okay? If you need help, please contact your teacher before leaving.')}
             </p>
 
             <div style={{
@@ -711,7 +713,7 @@ export default function StudentLayout() {
                 onMouseOver={(e) => { e.currentTarget.style.background = 'var(--surface-soft)' }}
                 onMouseOut={(e) => { e.currentTarget.style.background = 'var(--surface)' }}
               >
-                Cancel
+                {t('Cancel')}
               </button>
               <button
                 type="button"
@@ -733,7 +735,7 @@ export default function StudentLayout() {
                 onMouseOver={(e) => { e.currentTarget.style.opacity = '0.85' }}
                 onMouseOut={(e) => { e.currentTarget.style.opacity = '1' }}
               >
-                {isExiting ? 'Exiting...' : 'Exit'}
+                {isExiting ? t('Exiting...') : t('Exit')}
               </button>
             </div>
           </div>
