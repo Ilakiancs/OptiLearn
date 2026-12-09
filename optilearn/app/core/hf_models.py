@@ -30,5 +30,27 @@ def local_model_path(model_ref: str) -> str:
         try:
             return snapshot_download(repo_id, local_files_only=True)
         except Exception:
-            continue
+            # Newer huggingface_hub refuses a snapshot that skipped any repo file (README,
+            # Flax weights...), even though the model loads fine from what is there.
+            folder = _cached_snapshot_folder(repo_id)
+            if folder:
+                return folder
     return model_ref
+
+
+def _cached_snapshot_folder(repo_id: str) -> str | None:
+    """The cached snapshot for repo_id's main revision, if it holds a model config."""
+    try:
+        from huggingface_hub import constants
+    except ImportError:
+        return None
+    repo_dir = os.path.join(constants.HF_HUB_CACHE, "models--" + repo_id.replace("/", "--"))
+    try:
+        with open(os.path.join(repo_dir, "refs", "main"), encoding="utf-8") as handle:
+            commit = handle.read().strip()
+    except OSError:
+        return None
+    folder = os.path.join(repo_dir, "snapshots", commit)
+    if os.path.exists(os.path.join(folder, "config.json")):
+        return folder
+    return None

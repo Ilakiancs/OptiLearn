@@ -65,12 +65,15 @@ def get_transcriber_status() -> dict:
     """Return readiness information for the live translation UI."""
     whisper_binary = Path(settings.WHISPER_BINARY)
     whisper_model = Path(settings.WHISPER_MODEL)
+    # Which lesson languages have their own fine-tuned model installed.
+    language_models = {code: language_model_path(code) is not None for code in settings.WHISPER_LANGUAGE_MODELS}
     if whisper_binary.exists() and whisper_model.exists():
         return {
             "ready": True,
             "loading": False,
             "backend": "whisper.cpp",
             "model": str(whisper_model),
+            "language_models": language_models,
             "error": "",
         }
     return {
@@ -78,6 +81,7 @@ def get_transcriber_status() -> dict:
         "loading": _asr_loading,
         "backend": _asr_backend or "transformers",
         "model": _resolve_hf_asr_model(),
+        "language_models": language_models,
         "error": _asr_error,
     }
 
@@ -97,10 +101,42 @@ async def warmup_transcriber() -> dict:
     return get_transcriber_status()
 
 
+def language_model_path(language: str | None) -> str | None:
+    """Local folder of the fine-tuned model for this lesson language, if installed."""
+    if not language:
+        return None
+    model_id = settings.WHISPER_LANGUAGE_MODELS.get(language.lower().split("-")[0])
+    if not model_id:
+        return None
+    path = local_model_path(model_id)
+    if path in _language_failed:
+        return None  # failed to load earlier: use the default Whisper model instead
+    return path if Path(path).is_dir() else None
+
+
+async def warmup_language_transcriber(language: str | None) -> bool:
+    """Load the lesson language's fine-tuned model before the first chunk arrives."""
+    path = language_model_path(language)
+    if not path:
+        return False
+    try:
+        await _get_language_pipeline(path)
+        return True
+    except Exception as exc:
+        logger.warning("Could not warm up the {} speech model: {!r}", language, exc)
+        return False
+
+
 async def transcribe_chunk(audio_bytes: bytes, hint_language: str | None = None) -> str:
     """Return a transcript for one WAV chunk, or an empty string if unavailable."""
     if not audio_bytes:
         return ""
+
+    # Sinhala and Tamil lessons use models fine-tuned for that language; the general
+    # Whisper models get most Sinhala and Tamil words wrong.
+    language_model = language_model_path(hint_language)
+    if language_model:
+        return await _transcribe_with_transformers(audio_bytes, hint_language, language_model)
 
     whisper_binary = Path(settings.WHISPER_BINARY)
     whisper_model = Path(settings.WHISPER_MODEL)
@@ -191,6 +227,64 @@ async def _get_asr_pipeline():
             _asr_loading = False
 
 
+_language_pipelines: dict[str, object] = {}
+_language_locks: dict[str, asyncio.Lock] = {}
+_language_failed: set[str] = set()
+
+
+def _ensure_language_tokens(model, default_ref: str) -> None:
+    """Give an older fine-tune the language and task tables Whisper needs.
+
+    Some fine-tunes (vasista22/whisper-tamil-small) ship a generation config without
+    lang_to_id, so generate(language="ta") fails. Every multilingual Whisper size uses
+    the same token ids, so the tables from the default Whisper model fit.
+    """
+    from transformers import GenerationConfig
+
+    config = model.generation_config
+    if getattr(config, "lang_to_id", None):
+        return
+    try:
+        reference = GenerationConfig.from_pretrained(local_model_path(default_ref))
+    except Exception as exc:
+        logger.warning("No reference generation config for language tokens: {!r}", exc)
+        return
+    for field in ("lang_to_id", "task_to_id", "is_multilingual", "no_timestamps_token_id",
+                  "begin_suppress_tokens", "suppress_tokens", "decoder_start_token_id"):
+        value = getattr(reference, field, None)
+        if value is not None:
+            setattr(config, field, value)
+    config.forced_decoder_ids = None
+
+
+async def _get_language_pipeline(path: str):
+    if path in _language_pipelines:
+        return _language_pipelines[path]
+    lock = _language_locks.setdefault(path, asyncio.Lock())
+    async with lock:
+        if path in _language_pipelines:
+            return _language_pipelines[path]
+
+        def load():
+            import torch
+            from transformers import pipeline
+
+            _offline_env()
+            logger.info("Loading lesson-language speech model: {}", path)
+            asr = pipeline("automatic-speech-recognition", model=path, device=-1, dtype=torch.float32)
+            _ensure_language_tokens(asr.model, _resolve_hf_asr_model())
+            return asr
+
+        try:
+            _language_pipelines[path] = await asyncio.to_thread(load)
+        except Exception:
+            _language_failed.add(path)
+            logger.exception("Lesson-language speech model failed to load; using the default model")
+            raise
+        logger.info("Lesson-language speech model ready: {}", path)
+        return _language_pipelines[path]
+
+
 async def _prime_asr_pipeline() -> None:
     global _asr_error, _asr_loading, _asr_primed  # noqa: PLW0603
     if _asr_primed:
@@ -278,13 +372,14 @@ def _has_enough_audio_energy(audio) -> bool:
 async def _transcribe_with_transformers(
     audio_bytes: bytes,
     hint_language: str | None,
+    model_path: str | None = None,
 ) -> str:
     try:
         audio_input = _wav_bytes_to_array(audio_bytes)
         if not _has_enough_audio_energy(audio_input["array"]):
             logger.info("Whisper ASR skipped quiet chunk ({} bytes)", len(audio_bytes))
             return ""
-        asr = await _get_asr_pipeline()
+        asr = await (_get_language_pipeline(model_path) if model_path else _get_asr_pipeline())
 
         def run_asr() -> str:
             kwargs = {}

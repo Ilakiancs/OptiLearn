@@ -1,0 +1,352 @@
+# English school terms (grades 6-11) to look up in the Department of Official Languages
+# trilingual glossary. Only the English side is written here; Sinhala and Tamil come
+# from the official glossary (see build_glossary.py). One term per line, grouped by
+# subject with "## subject" headers. Lines starting with # are comments.
+
+## biology
+photosynthesis
+chlorophyll
+chloroplast
+respiration
+aerobic respiration
+anaerobic respiration
+transpiration
+germination
+pollination
+fertilization
+seed
+fruit
+flower
+leaf
+stem
+root
+root hair
+stoma
+xylem
+phloem
+cell
+cell wall
+cell membrane
+nucleus
+cytoplasm
+vacuole
+tissue
+organ
+organism
+species
+habitat
+ecosystem
+food chain
+food web
+producer
+consumer
+decomposer
+herbivore
+carnivore
+omnivore
+predator
+prey
+parasite
+adaptation
+evolution
+heredity
+gene
+chromosome
+variation
+reproduction
+asexual reproduction
+sexual reproduction
+embryo
+digestion
+digestive system
+enzyme
+stomach
+intestine
+small intestine
+large intestine
+liver
+kidney
+excretion
+heart
+blood
+artery
+vein
+capillary
+blood circulation
+lung
+breathing
+skeleton
+muscle
+joint
+nervous system
+brain
+spinal cord
+sense organ
+hormone
+gland
+vertebrate
+invertebrate
+mammal
+reptile
+amphibian
+insect
+bacteria
+virus
+fungus
+microorganism
+nutrient
+protein
+carbohydrate
+fat
+vitamin
+mineral
+balanced diet
+deficiency disease
+immunity
+vaccine
+infection
+biodiversity
+classification
+
+## chemistry
+matter
+element
+compound
+mixture
+atom
+molecule
+ion
+proton
+neutron
+electron
+atomic number
+periodic table
+metal
+non-metal
+chemical reaction
+chemical equation
+reactant
+product
+acid
+base
+alkali
+salt
+indicator
+neutralization
+oxidation
+reduction
+combustion
+corrosion
+rusting
+solution
+solute
+solvent
+saturated solution
+concentration
+solubility
+evaporation
+condensation
+distillation
+filtration
+crystallization
+oxygen
+hydrogen
+nitrogen
+carbon
+carbon dioxide
+water vapour
+sodium chloride
+calcium carbonate
+catalyst
+valency
+chemical bond
+covalent bond
+ionic bond
+isotope
+mass number
+mole
+
+## physics
+force
+friction
+gravity
+weight
+mass
+density
+pressure
+motion
+speed
+velocity
+acceleration
+distance
+displacement
+energy
+kinetic energy
+potential energy
+work
+power
+machine
+lever
+pulley
+inclined plane
+heat
+temperature
+thermometer
+conduction
+convection
+radiation
+expansion
+melting point
+boiling point
+light
+reflection
+refraction
+lens
+mirror
+spectrum
+shadow
+sound
+vibration
+frequency
+wavelength
+amplitude
+echo
+electricity
+electric current
+voltage
+resistance
+circuit
+conductor
+insulator
+battery
+switch
+magnet
+magnetic field
+electromagnet
+generator
+motor
+solar energy
+renewable energy
+
+## earth_science
+atmosphere
+climate
+weather
+rainfall
+humidity
+monsoon
+water cycle
+soil
+erosion
+rock
+volcano
+earthquake
+planet
+solar system
+orbit
+star
+moon
+satellite
+eclipse
+pollution
+air pollution
+water pollution
+global warming
+greenhouse effect
+ozone layer
+natural resource
+deforestation
+conservation
+
+## mathematics
+number
+whole number
+integer
+fraction
+numerator
+denominator
+decimal
+percentage
+ratio
+proportion
+addition
+subtraction
+multiplication
+division
+sum
+difference
+product
+quotient
+remainder
+factor
+multiple
+prime number
+square
+square root
+cube
+power
+index
+equation
+expression
+variable
+algebra
+formula
+graph
+coordinate
+axis
+angle
+right angle
+acute angle
+obtuse angle
+triangle
+square
+rectangle
+circle
+radius
+diameter
+circumference
+perimeter
+area
+volume
+polygon
+parallel lines
+perpendicular
+symmetry
+probability
+average
+mean
+median
+mode
+set
+estimation
+measurement
+length
+unit
+
+## health
+health
+disease
+hygiene
+nutrition
+exercise
+first aid
+injury
+mental health
+dengue
+malaria
+
+## ict
+computer
+hardware
+software
+input
+output
+keyboard
+monitor
+internet
+data
+information
+algorithm
+program
+file
+network

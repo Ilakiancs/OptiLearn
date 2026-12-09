@@ -956,7 +956,7 @@ export default function LiveTranslator() {
     const r = await fetch('/api/translate/start', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ student_id: studentId, target_language: targetLanguage }),
+      body: JSON.stringify({ student_id: studentId, target_language: targetLanguage, lesson_language: lessonLanguage }),
     })
     const { session_id } = await r.json()
     setSessionId(session_id)

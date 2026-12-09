@@ -53,8 +53,11 @@ class Settings(BaseSettings):
     FAISS_META_PATH: str = "./data/curriculum_meta.json"
     CURRICULUM_DIR: str = "./data/curriculum"
 
-    # Embeddings
-    EMBED_MODEL: str = "paraphrase-multilingual-MiniLM-L12-v2"
+    # Embeddings. multilingual-e5-small was trained on Sinhala and Tamil text: a Sinhala
+    # or Tamil question found the right English lesson 16 times in 20, against 10 for
+    # paraphrase-multilingual-MiniLM-L12-v2 (English: 10 in 10 for both). An index built with another model is
+    # re-embedded from its stored passages on startup (faiss_store._reembed_all).
+    EMBED_MODEL: str = "intfloat/multilingual-e5-small"
     HF_LOCAL_FILES_ONLY: bool = True
 
     # Image processing
@@ -70,8 +73,20 @@ class Settings(BaseSettings):
     WHISPER_BINARY: str = "./bin/whisper.exe" if _IS_WINDOWS else "./bin/whisper"
     WHISPER_MODEL: str = "./data/whisper-models/ggml-base.bin"
     WHISPER_HF_MODEL: str = "openai/whisper-tiny"
+    # Whisper small models fine-tuned for one language, used whenever the teacher's
+    # lesson language is one of these. Both are Apache-2.0.
+    #   si: University of Moratuwa SinhaSpeech project, 15.5% WER on unseen speakers.
+    #   ta: IIT Madras SPRING Lab (vasista22), trained on six public Tamil corpora.
+    WHISPER_LANGUAGE_MODELS: dict[str, str] = {
+        "si": "SinhaSpeech/whisper-small-sinhala-run12-best",
+        "ta": "vasista22/whisper-tamil-small",
+    }
     PIPER_BINARY: str = "./bin/piper.exe" if _IS_WINDOWS else "./bin/piper"
     VOICES_DIR: str = "./data/voices"
+    # Sinhala read-aloud voice: a folder under models/tts (or a full path) made by
+    # scripts/export_sinhala_voice.py from Dialog Axiata and the Dialog - University of
+    # Moratuwa Research Lab's SinhalaVITS voices (MPL-2.0).
+    SINHALA_VOICE: str = "sinhala-dialog-m1"
 
     # Server
     HOST: str = "0.0.0.0"

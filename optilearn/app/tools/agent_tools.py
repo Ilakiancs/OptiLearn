@@ -19,6 +19,8 @@ from langdetect.lang_detect_exception import LangDetectException
 from loguru import logger
 
 from app.core.config import settings
+from app.core.glossary import glossary_prompt_block
+from app.core.languages import language_prompt_label
 from app.services import db, faiss_store
 from app.services.model_client import model_client
 
@@ -228,9 +230,10 @@ async def generate_quiz(
             logger.warning("Could not fetch teacher quizzes: {}", exc)
 
     prompt = (
-        f"Generate exactly {n} multiple-choice quiz questions about '{topic}' "
+        glossary_prompt_block(topic, language)
+        + f"Generate exactly {n} multiple-choice quiz questions about '{topic}' "
         f"at {level} difficulty level. "
-        f"Write all questions and options in ISO 639-1 language code '{language}'. "
+        f"Write all questions and options in {language_prompt_label(language)} "
         "Return ONLY valid JSON with no markdown, no explanation, no code fences.\n\n"
         "Required JSON structure:\n"
         '{"questions": [{"question": "...", "options": ["A", "B", "C", "D"], "answer": "A", "type": "mcq"}]}\n\n'
