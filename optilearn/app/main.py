@@ -309,7 +309,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 # ──────────────────────────────────────────────────────────────
 app = FastAPI(
     title="OptiLearn API",
-    description="Offline-first multilingual adaptive learning agent for refugee classrooms.",
+    description="Offline-first multilingual adaptive learning agent for classrooms in Sri Lanka.",
     version="1.0.0",
     lifespan=lifespan,
 )

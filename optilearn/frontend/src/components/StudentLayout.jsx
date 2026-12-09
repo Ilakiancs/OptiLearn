@@ -273,9 +273,9 @@ function Sidebar({ studentId, student, onNavigate }) {
 
       <div style={{ marginTop: 'auto', display: 'grid', gap: 10 }}>
         <GetAppBanner compact />
-        <button type="button" onClick={() => { setFontDraft(fontChoice); setFontModalOpen(true) }} className="pill-button" aria-label="Change UI font">
+        <button type="button" onClick={() => { setFontDraft(fontChoice); setFontModalOpen(true) }} className="pill-button" aria-label="Dyslexia-friendly font">
           <TextAa size={18} weight="duotone" />
-          <span>Change Font</span>
+          <span>Dyslexia-friendly font</span>
         </button>
         <button type="button" onClick={toggleTheme} className="pill-button" aria-label="Toggle theme">
           {theme === 'dark' ? <Sun size={18} weight="duotone" /> : <Moon size={18} weight="duotone" />}
@@ -311,7 +311,7 @@ function Sidebar({ studentId, student, onNavigate }) {
               <span style={{ width: 38, height: 38, borderRadius: 10, background: 'var(--accent-soft)', display: 'grid', placeItems: 'center', color: 'var(--accent)' }}>
                 <TextAa size={18} weight="duotone" />
               </span>
-              <h2 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700 }}>Change Font</h2>
+              <h2 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700 }}>Dyslexia-friendly font</h2>
               <button type="button" onClick={() => setFontModalOpen(false)} style={{ marginLeft: 'auto', border: 'none', background: 'transparent', color: 'var(--text-muted)', cursor: 'pointer', display: 'flex', alignItems: 'center' }}>
                 <X size={18} />
               </button>

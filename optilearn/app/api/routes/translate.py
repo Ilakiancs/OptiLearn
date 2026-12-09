@@ -112,7 +112,7 @@ async def warmup_translation_model() -> dict:
                     "prompt": "ready",
                     "stream": False,
                     "keep_alive": "60m",
-                    "options": {"num_predict": 1, "temperature": 0},
+                    "options": {"num_ctx": settings.OLLAMA_NUM_CTX, "num_predict": 1, "temperature": 0},
                 }
                 async with httpx.AsyncClient(
                     timeout=httpx.Timeout(connect=5.0, read=90.0, write=10.0, pool=5.0)
@@ -199,7 +199,7 @@ TRANSLATED: <translation here>"""
 
 _TRANSLATE_SYSTEM_PROMPT = """\
 You are OptiLearn's classroom translation engine.
-You translate teacher transcripts for displaced students.
+You translate teacher transcripts for students in Sri Lankan classrooms.
 Silently repair obvious speech-to-text errors using classroom context.
 Keep math/science names, numbers, and examples accurate.
 Return only the final student-facing translation.
@@ -326,7 +326,7 @@ async def _call_ollama_translation(
             "temperature": 0.15,
             "top_p": 0.85,
             "top_k": 32,
-            "num_ctx": 2048,
+            "num_ctx": settings.OLLAMA_NUM_CTX,
             "num_predict": num_predict,
         },
     }
@@ -389,7 +389,7 @@ async def _translate_text(
                     "temperature": 0.15,
                     "top_p": 0.85,
                     "top_k": 32,
-                    "num_ctx": 2048,
+                    "num_ctx": settings.OLLAMA_NUM_CTX,
                     "num_predict": num_predict,
                 },
                 lane="live_translation",
@@ -674,6 +674,8 @@ async def _generate_notes(
         if cached_notes:
             notes = normalize_ai_output(cached_notes)
         else:
+            # A whole lesson transcript needs a larger window than OLLAMA_NUM_CTX. This runs
+            # once at the end of a class, so the one model reload it causes is acceptable.
             num_ctx = 8192
             notes = await _ollama_generate_notes(prompt, num_ctx)
 

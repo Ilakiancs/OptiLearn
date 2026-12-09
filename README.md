@@ -477,9 +477,9 @@ The first screen of the app asks for the teacher's display name, username, email
 From source, `scripts/start.sh` asks the same questions in the terminal:
 
 ```
-Display name: Ms. Amara
+Display name: Ms. Tharushi
 Username: teacher
-Email (optional): amara@school.org
+Email (optional): tharushi@school.lk
 Password: ••••••••
 ```
 

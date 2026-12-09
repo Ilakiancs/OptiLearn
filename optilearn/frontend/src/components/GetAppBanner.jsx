@@ -83,7 +83,7 @@ export default function GetAppBanner({ compact = false }) {
   const fontButton = (
     <button type="button" className="pill-button" onClick={() => setShowFontModal(true)}>
       <TextAa size={18} weight="duotone" />
-      <span>Change Font</span>
+      <span>Dyslexia-friendly font</span>
     </button>
   )
 
@@ -144,7 +144,7 @@ export default function GetAppBanner({ compact = false }) {
           <span style={{ background: 'rgba(42,141,191,0.08)', color: 'var(--color-primary, #2a8dbf)', borderRadius: 10, padding: 8, display: 'flex' }}>
             <RocketLaunch size={18} weight="duotone" />
           </span>
-          <strong style={{ fontSize: '1rem' }}>Change UI font</strong>
+          <strong style={{ fontSize: '1rem' }}>Dyslexia-friendly font</strong>
         </div>
         <p style={{ margin: 0, fontSize: '0.92rem', color: 'var(--color-text-muted, var(--text-muted))', lineHeight: 1.5 }}>
           Choose a dyslexia-friendly font for the UI. This will apply immediately and be remembered.
@@ -184,6 +184,9 @@ export default function GetAppBanner({ compact = false }) {
 
 
   if (desktopApp) {
+    // In the student sidebar (compact) StudentLayout has its own font button,
+    // so showing this one too gave students two identical buttons.
+    if (compact) return null
     return (
       <>
         <div style={{ display: 'grid', gap: 8 }}>

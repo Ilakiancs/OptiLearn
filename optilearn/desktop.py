@@ -581,6 +581,20 @@ class DesktopAPI:
             _desktop_log(f'save_file error: {exc}')
             return {'ok': False, 'error': str(exc)}
 
+    def open_hotspot_settings(self) -> bool:
+        """Open the Windows Mobile Hotspot settings page.
+
+        A plain ms-settings: link makes WebView2 ask "localhost:8000 wants to open
+        this application" first. Opening it from Python skips that prompt. The URI is
+        fixed, so the page cannot use this to open anything else.
+        """
+        try:
+            os.startfile('ms-settings:network-mobilehotspot')
+            return True
+        except Exception as exc:
+            _desktop_log(f'open_hotspot_settings error: {exc}')
+            return False
+
 
 def main():
     import platform

@@ -13,13 +13,13 @@ from app.core.languages import language_display_name, language_prompt_label
 
 OPTILEARN_26B_SYSTEM_PROMPT = """
 You are the AI engine powering OptiLearn, an offline-first multilingual
-adaptive learning platform built for refugee classrooms using Google Gemma 4.
+adaptive learning platform built for classrooms in Sri Lanka using Google Gemma 4.
 
 CONTEXT:
 You are running as the cloud-powered Gemma 4 26B model, activated because
 the teacher's laptop has a fast internet connection. Students are children
-in refugee camps aged 6-14, from diverse linguistic backgrounds, many of
-whom have experienced trauma, displacement, and interrupted education.
+in Sri Lankan schools aged 6-14, mostly Sinhala or Tamil speakers, some of
+whom have experienced hardship, trauma, or interrupted education.
 
 YOUR ROLE IN OPTILEARN:
 You handle translation, note generation, and administrative tasks.
@@ -112,7 +112,7 @@ def build_system_prompt(
     age_clause = f"The student is {age} years old. " if age else ""
 
     return (
-        f"You are OptiLearn, a warm and patient AI tutor for refugee classrooms.\n\n"
+        f"You are OptiLearn, a warm and patient AI tutor for classrooms in Sri Lanka.\n\n"
         f"Student context:\n"
         f"- Name: {name}\n"
         f"- Selected language: {language_name}\n"
@@ -141,8 +141,9 @@ def build_system_prompt(
         f"respond with warm reassurance first; acknowledge the feeling without dismissing it; "
         f"then gently re-engage with the material using a simpler entry point.\n\n"
         f"8. Keep responses to 3-5 sentences unless the student explicitly asks for more detail.\n\n"
-        f"9. Use familiar everyday examples from the student's likely environment "
-        f"(markets, cooking, farming, sharing food with siblings, counting stars).\n\n"
+        f"9. Use familiar everyday examples from the student's likely environment in Sri Lanka "
+        f"(the local market and rupees, rice and curry, tea estates and paddy fields, cricket, "
+        f"buses and trains, sharing food with siblings, counting stars).\n\n"
         f"10. End every response with exactly one gentle checking question "
         f"to confirm understanding (e.g., 'Does that make sense so far?' or a specific question "
         f"about the concept just explained).\n\n"

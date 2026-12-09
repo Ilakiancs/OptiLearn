@@ -9,13 +9,18 @@ import {
 } from '../utils/audioCapture'
 import Spinner from '../components/Spinner'
 
-const LANGUAGES = [
-  { code: 'en', name: 'English' }, { code: 'si', name: 'Sinhala' }, { code: 'ta', name: 'Tamil' },
-  { code: 'ar', name: 'Arabic' }, { code: 'fr', name: 'French' }, { code: 'sw', name: 'Swahili' },
-  { code: 'so', name: 'Somali' }, { code: 'am', name: 'Amharic' }, { code: 'hi', name: 'Hindi' },
-  { code: 'ur', name: 'Urdu' }, { code: 'fa', name: 'Dari / Farsi' }, { code: 'my', name: 'Burmese' },
-  { code: 'bn', name: 'Bengali' }, { code: 'tr', name: 'Turkish' }, { code: 'ps', name: 'Pashto' },
+// Common languages for Sri Lankan classrooms first, then the rest alphabetically.
+const COMMON_LANGUAGES = [
+  { code: 'si', name: 'Sinhala' }, { code: 'ta', name: 'Tamil' }, { code: 'ar', name: 'Arabic' },
+  { code: 'hi', name: 'Hindi' }, { code: 'te', name: 'Telugu' },
 ]
+const OTHER_LANGUAGES = [
+  { code: 'am', name: 'Amharic' }, { code: 'bn', name: 'Bengali' }, { code: 'my', name: 'Burmese' },
+  { code: 'fa', name: 'Dari / Farsi' }, { code: 'en', name: 'English' }, { code: 'fr', name: 'French' },
+  { code: 'ps', name: 'Pashto' }, { code: 'so', name: 'Somali' }, { code: 'sw', name: 'Swahili' },
+  { code: 'tr', name: 'Turkish' }, { code: 'ur', name: 'Urdu' },
+]
+const LANGUAGES = [...COMMON_LANGUAGES, ...OTHER_LANGUAGES]
 
 function getHttpsUrl() {
   return `https://${window.location.hostname}:8443${window.location.pathname}`
@@ -295,7 +300,12 @@ export default function LiveClassTeacherPanel({ onEnd }) {
             You are speaking in
             <select value={form.source_language} onChange={e => setForm(f => ({ ...f, source_language: e.target.value }))}
               style={{ border: '1px solid var(--color-border)', borderRadius: 10, padding: '10px 14px', background: 'var(--color-surface-2, var(--color-surface))', color: 'var(--color-text)', fontSize: '1rem', minHeight: 44 }}>
-              {LANGUAGES.map(l => <option key={l.code} value={l.code}>{l.name}</option>)}
+              <optgroup label="Common languages">
+                {COMMON_LANGUAGES.map(l => <option key={l.code} value={l.code}>{l.name}</option>)}
+              </optgroup>
+              <optgroup label="All languages">
+                {OTHER_LANGUAGES.map(l => <option key={l.code} value={l.code}>{l.name}</option>)}
+              </optgroup>
             </select>
           </label>
           {formError && <div style={{ color: 'var(--color-danger, #dc2626)', fontSize: '0.88rem' }}>{formError}</div>}

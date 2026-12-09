@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { CalendarDots, Clock, Pencil, Trash, X, Plus } from '@phosphor-icons/react'
 import { getTeacherSchedule, createScheduledClass, updateScheduledClass, deleteScheduledClass, getSubjects } from '../api/client'
 import Spinner from './Spinner'
+import { showConfirm } from './AppDialog'
 
 const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
@@ -245,7 +246,7 @@ export default function TeacherCalendarModal({ onClose }) {
                     <button onClick={() => openEdit(viewingEvent)} style={{ flex: 1, padding: '8px', background: 'var(--color-surface-2)', border: '1px solid var(--color-border)', borderRadius: 8, cursor: 'pointer', fontWeight: 600, fontSize: '0.85rem', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6, color: 'var(--color-text)' }}>
                       <Pencil size={14} /> Edit
                     </button>
-                    <button onClick={() => { if (window.confirm('Delete this class?')) deleteMut.mutate(viewingEvent.id) }} style={{ padding: '8px 12px', background: '#FFF3E0', border: '1px solid #FFB74D', borderRadius: 8, cursor: 'pointer', color: '#FF9800', display: 'flex', alignItems: 'center', gap: 4, fontSize: '0.85rem', fontWeight: 600 }}>
+                    <button onClick={async () => { if (await showConfirm('Delete this class?', { confirmLabel: 'Delete', danger: true })) deleteMut.mutate(viewingEvent.id) }} style={{ padding: '8px 12px', background: '#FFF3E0', border: '1px solid #FFB74D', borderRadius: 8, cursor: 'pointer', color: '#FF9800', display: 'flex', alignItems: 'center', gap: 4, fontSize: '0.85rem', fontWeight: 600 }}>
                       <Trash size={14} /> Delete
                     </button>
                   </div>

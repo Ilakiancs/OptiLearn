@@ -216,7 +216,7 @@ async def _translate_and_store(session_id: str, chunk_index: int, source_text: s
                 enable_thinking=False,
                 ollama_options={
                     "temperature": 0.15, "top_p": 0.85, "top_k": 32,
-                    "num_ctx": 2048, "num_predict": 512,
+                    "num_ctx": settings.OLLAMA_NUM_CTX, "num_predict": 512,
                 },
                 lane=LANE_LIVE_CLASS_TRANSLATION,
                 feature="live_class.translate",
@@ -386,7 +386,7 @@ async def _generate_class_notes(session_id: str, target_language: str) -> None:
                 prompt, "TRANSLATION",
                 system_prompt=_NOTES_SYSTEM,
                 enable_thinking=False,
-                ollama_options={"temperature": 0.3, "num_ctx": 4096, "num_predict": 1024},
+                ollama_options={"temperature": 0.3, "num_ctx": settings.OLLAMA_NUM_CTX, "num_predict": 1024},
                 lane=LANE_LIVE_CLASS_TRANSLATION,
                 feature="live_class.notes",
                 profile="translation_fast",

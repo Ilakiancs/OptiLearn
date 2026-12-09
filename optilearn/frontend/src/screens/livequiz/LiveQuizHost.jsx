@@ -18,6 +18,7 @@ import {
   kickLiveParticipant,
 } from '../../api/client'
 import { useLiveQuizSocket } from '../../hooks/useLiveQuizSocket'
+import { showAlert, showConfirm } from '../../components/AppDialog'
 
 const CHOICE_COLORS = ['#3f73e8', '#7c4dff', '#1fb7a6', '#7cc24a']
 const CHOICE_LABELS = ['A', 'B', 'C', 'D']
@@ -118,8 +119,8 @@ export default function LiveQuizHost() {
         setIsRevealed(data.is_answer_revealed)
         setCurrentQIndex(data.current_question_index)
       })
-      .catch(() => {
-        alert('Game not found or has expired.')
+      .catch(async () => {
+        await showAlert('Game not found or has expired.')
         navigate('/teacher')
       })
   }, [gameId, navigate])
@@ -193,7 +194,7 @@ export default function LiveQuizHost() {
     try {
       // If we're on the last question, end the game instead of advancing
       if (currentQIndex + 1 >= totalQ) {
-        if (!window.confirm('End the game and show results? This will save all student progress.')) {
+        if (!(await showConfirm('End the game and show results? This will save all student progress.', { confirmLabel: 'End game' }))) {
           setActionLoading(false)
           return
         }
@@ -206,7 +207,7 @@ export default function LiveQuizHost() {
         setAnswerCount(0)
       }
     } catch (err) {
-      alert(err.message || 'Could not complete action.')
+      showAlert(err.message || 'Could not complete action.')
     } finally {
       setActionLoading(false)
     }
@@ -217,7 +218,7 @@ export default function LiveQuizHost() {
     try {
       await revealLiveAnswer(gameId)
     } catch (err) {
-      alert(err.message || 'Could not reveal.')
+      showAlert(err.message || 'Could not reveal.')
     } finally {
       setActionLoading(false)
     }
@@ -226,12 +227,12 @@ export default function LiveQuizHost() {
   const handleBack = useCallback(async () => {
     // If a quiz is in progress, end it before leaving.
     if (phase === 'quiz') {
-      if (!window.confirm('Leaving will end the game and show results. End now?')) return
+      if (!(await showConfirm('Leaving will end the game and show results. End now?', { confirmLabel: 'End game' }))) return
       setActionLoading(true)
       try {
         await endLiveGame(gameId)
       } catch (err) {
-        alert(err.message || 'Could not end game.')
+        showAlert(err.message || 'Could not end game.')
         return
       } finally {
         setActionLoading(false)
@@ -241,12 +242,12 @@ export default function LiveQuizHost() {
   }, [gameId, phase, navigate])
 
   const handleKick = useCallback(async (participantId, nickname) => {
-    if (!window.confirm(`Remove ${nickname} from the quiz?`)) return
+    if (!(await showConfirm(`Remove ${nickname} from the quiz?`, { confirmLabel: 'Remove', danger: true }))) return
     try {
       await kickLiveParticipant(gameId, participantId)
       // Participant will be removed when WebSocket broadcasts the participant_kicked message
     } catch (err) {
-      alert(err.message || 'Could not remove student.')
+      showAlert(err.message || 'Could not remove student.')
     }
   }, [gameId])
 

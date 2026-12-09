@@ -39,6 +39,10 @@ class Settings(BaseSettings):
     OLLAMA_MODEL_FAST: str = "gemma4:e2b"
     OLLAMA_MODEL_DEEP: str = "gemma4:e4b"
     OLLAMA_TUTOR_MODEL: str = "gemma4:e2b"  # FUTURE: replace with optilearn-gemma4-e2b
+    # One context size for every request to the local model. Ollama reloads the model
+    # (about 10 s, longer without a GPU) whenever consecutive requests ask for a
+    # different num_ctx, so mixing sizes made features slow each other down.
+    OLLAMA_NUM_CTX: int = 4096
 
     # Language detection
     LANGDETECT_CONFIDENCE_THRESHOLD: float = 0.85

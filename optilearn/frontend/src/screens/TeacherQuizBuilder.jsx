@@ -4,6 +4,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { createTeacherQuiz, listTeacherQuizzes, listStudents, createLiveGame } from '../api/client'
 import { CheckCircle, ClipboardText, HourglassHigh, RocketLaunch } from '@phosphor-icons/react'
 import SubjectComboInput from '../components/SubjectComboInput'
+import { showAlert } from '../components/AppDialog'
 
 const BLANK_QUESTION = { question: '', options: ['', '', '', ''], correct_answer: '', explanation: '' }
 
@@ -212,7 +213,7 @@ export default function TeacherQuizBuilder({ embedded = false }) {
       const result = await createLiveGame(quizId)
       navigate(`/teacher/live-quiz/${result.game_id}`)
     } catch (err) {
-      alert(err.message || 'Could not create live game.')
+      showAlert(err.message || 'Could not create live game.')
     } finally {
       setLaunchingId(null)
     }
