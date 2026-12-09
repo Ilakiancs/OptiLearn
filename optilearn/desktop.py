@@ -689,15 +689,48 @@ def main():
         raise
 
 
+def _show_existing_window() -> bool:
+    """Bring the already-running OptiLearn window to the front, even if it is hidden.
+
+    Returns True if a window was found. Opening OptiLearn a second time should show
+    the app, not a message, and this also recovers a window that started hidden.
+    """
+    import ctypes
+    from ctypes import wintypes
+
+    user32 = ctypes.windll.user32
+    found = []
+
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def _check(hwnd, _lparam):
+        title = ctypes.create_unicode_buffer(64)
+        cls = ctypes.create_unicode_buffer(128)
+        user32.GetWindowTextW(hwnd, title, 64)
+        user32.GetClassNameW(hwnd, cls, 128)
+        # pywebview's edgechromium window is a WinForms form titled 'OptiLearn'.
+        if title.value == 'OptiLearn' and cls.value.startswith('WindowsForms10.Window'):
+            found.append(hwnd)
+        return True
+
+    user32.EnumWindows(_check, 0)
+    for hwnd in found:
+        user32.ShowWindow(hwnd, 9 if user32.IsIconic(hwnd) else 5)  # SW_RESTORE / SW_SHOW
+        user32.SetForegroundWindow(hwnd)
+    return bool(found)
+
+
 if __name__ == '__main__':
     lock = _acquire_single_instance_lock()
     if lock is None:
         local_url = f"http://localhost:{_read_port()}"
         if wait_for_server(local_url, timeout=2):
+            if _show_existing_window():
+                _desktop_log('second launch: showed the running OptiLearn window')
+                sys.exit(0)
             import ctypes
             ctypes.windll.user32.MessageBoxW(
                 0,
-                "OptiLearn is already running.\n\nCheck your taskbar or system tray.",
+                "OptiLearn is already running.\n\nCheck your taskbar.",
                 "OptiLearn",
                 0x40,  # MB_ICONINFORMATION
             )
