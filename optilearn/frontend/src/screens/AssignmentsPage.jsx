@@ -5,6 +5,7 @@ import { CheckCircle, ClipboardText, FunnelSimple, ListChecks, Play, Timer, X } 
 import { getStudentProgress, listStudentQuizzes } from '../api/client'
 import { QuizFlow } from './CoursePage'
 import Spinner from '../components/Spinner'
+import { t } from '../i18n'
 
 function QuizTile({ quiz, completed, score, onStart }) {
   return (
@@ -15,7 +16,7 @@ function QuizTile({ quiz, completed, score, onStart }) {
       <div style={{ flex: 1, minWidth: 140 }}>
         <div style={{ fontWeight: 700 }}>{quiz.title}</div>
         <div style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>
-          {quiz.subject || 'General'} · {quiz.question_count ?? (quiz.questions?.length ?? 0)} questions
+          {quiz.subject || t('General')} · {quiz.question_count ?? (quiz.questions?.length ?? 0)}{' '}{t('questions')}
         </div>
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexShrink: 0 }}>
@@ -32,7 +33,7 @@ function QuizTile({ quiz, completed, score, onStart }) {
           }}
         >
           <Play size={14} />
-          <span>{completed ? 'Retake' : 'Start'}</span>
+          <span>{completed ? t('Retake') : t('Start')}</span>
         </button>
       </div>
     </article>
@@ -109,7 +110,7 @@ export default function AssignmentsPage() {
                 onClick={() => setActiveQuiz(null)}
               style={{ background: 'none', border: '1px solid var(--border)', color: 'var(--text-muted)', borderRadius: 'var(--radius-md)', padding: '6px 12px', cursor: 'pointer', fontSize: '0.85rem', display: 'inline-flex', alignItems: 'center', gap: 6 }}
             >
-              <X size={14} /> Back
+              <X size={14} />{' '}{t('Back')}
             </button>
               <span style={{ fontWeight: 700 }}>{activeQuiz.title}</span>
           </div>
@@ -131,17 +132,17 @@ export default function AssignmentsPage() {
       <div className="surface-card" style={{ padding: 16, display: 'grid', gap: 8 }}>
         <h1 style={{ margin: 0, display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: '1.2rem' }}>
           <ListChecks size={22} weight="duotone" />
-          <span>Assignments</span>
+          <span>{t('Assignments')}</span>
         </h1>
-        <div style={{ color: 'var(--text-muted)', fontSize: '0.84rem' }}>Pick a tile and complete one item at a time.</div>
-        <div className="tid-banner">You can return later. Your progress is saved automatically.</div>
+        <div style={{ color: 'var(--text-muted)', fontSize: '0.84rem' }}>{t('Pick a tile and complete one item at a time.')}</div>
+        <div className="tid-banner">{t('You can return later. Your progress is saved automatically.')}</div>
       </div>
 
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         {[
-          ['all', `All ${rows.length}`],
-          ['pending', `Pending ${rows.filter((x) => !x.completed).length}`],
-          ['done', `Done ${rows.filter((x) => x.completed).length}`],
+          ['all', t('All {count}', { count: rows.length })],
+          ['pending', t('Pending {count}', { count: rows.filter((x) => !x.completed).length })],
+          ['done', t('Done {count}', { count: rows.filter((x) => x.completed).length })],
         ].map(([key, label]) => (
           <button
             key={key}
@@ -166,7 +167,7 @@ export default function AssignmentsPage() {
       ) : visible.length === 0 ? (
         <div className="surface-card" style={{ padding: 24, color: 'var(--text-muted)', textAlign: 'center' }}>
           <Timer size={30} weight="duotone" />
-          <div style={{ marginTop: 8 }}>No assignments in this filter.</div>
+          <div style={{ marginTop: 8 }}>{t('No assignments in this filter.')}</div>
         </div>
       ) : (
         <div style={{ display: 'grid', gap: 8 }}>

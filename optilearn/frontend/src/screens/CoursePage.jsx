@@ -16,6 +16,7 @@ import {
 } from '@phosphor-icons/react'
 import { getMaterialsBySubject, getQuizzesBySubject, submitQuiz, getStudentProgress } from '../api/client'
 import MaterialViewer from '../components/MaterialViewer'
+import { t, tk, tn } from '../i18n'
 
 function fileExt(path) {
   return (path || '').split('.').pop().toLowerCase()
@@ -24,15 +25,15 @@ function fileExt(path) {
 function fileLabel(path) {
   const ext = fileExt(path)
   if (ext === 'pdf') return { label: 'PDF', bg: '#21103a', color: '#a78bfa', border: '#7c3aed' }
-  if (['png', 'jpg', 'jpeg', 'webp'].includes(ext)) return { label: 'Image', bg: '#061e2e', color: '#67e8f9', border: '#0891b2' }
-  return { label: 'Text', bg: '#0a2a18', color: '#86efac', border: '#16a34a' }
+  if (['png', 'jpg', 'jpeg', 'webp'].includes(ext)) return { label: tk('Image'), bg: '#061e2e', color: '#67e8f9', border: '#0891b2' }
+  return { label: tk('Text'), bg: '#0a2a18', color: '#86efac', border: '#16a34a' }
 }
 
 function TypeBadge({ path }) {
   const { label, bg, color, border } = fileLabel(path)
   return (
     <span style={{ padding: '2px 8px', borderRadius: 'var(--radius-sm)', fontSize: '0.7rem', fontWeight: 700, background: bg, color, border: `1px solid ${border}` }}>
-      {label}
+      {t(label)}
     </span>
   )
 }
@@ -75,21 +76,21 @@ export function QuizFlow({ quiz, studentId, onDone }) {
   if (result) {
     const pct = Math.round(result.score * 100)
     const color = pct >= 75 ? 'var(--color-success)' : pct >= 40 ? 'var(--color-primary)' : 'var(--color-text-muted)'
-    const message = pct === 100
+    const message = t(pct === 100
       ? 'Excellent accuracy.'
       : pct >= 75
         ? 'Strong progress.'
         : pct >= 40
           ? 'You are improving. Review and retry when ready.'
-          : 'Take a break and try another round later.'
+          : 'Take a break and try another round later.')
 
     return (
       <div style={{ padding: '28px 16px', textAlign: 'center', maxWidth: 460, margin: '0 auto' }}>
         <div style={{ fontSize: '3rem', fontWeight: 800, color, marginBottom: 6 }}>{pct}%</div>
-        <div style={{ color: 'var(--color-text-muted)', marginBottom: 20 }}>{Math.round(result.score * questions.length)} of {questions.length} correct</div>
+        <div style={{ color: 'var(--color-text-muted)', marginBottom: 20 }}>{t('{correct} of {total} correct', { correct: Math.round(result.score * questions.length), total: questions.length })}</div>
         <div style={{ fontSize: '1rem', color: 'var(--color-text)', marginBottom: 24 }}>{message}</div>
         <button onClick={onDone} style={{ padding: '12px 28px', background: 'var(--color-primary)', color: '#fff', border: 'none', borderRadius: 'var(--radius-md)', fontWeight: 600, cursor: 'pointer', fontSize: '0.95rem' }}>
-          Done
+          {t('Done')}
         </button>
       </div>
     )
@@ -122,13 +123,13 @@ export function QuizFlow({ quiz, studentId, onDone }) {
               border = '#2c9b7d'
               color = '#7ddfbf'
               endIcon = <CheckCircle size={20} weight="bold" />
-              endLabel = 'Correct'
+              endLabel = t('Correct')
             } else if (opt === sel) {
               bg = 'rgba(115, 201, 247, 0.12)'
               border = 'var(--color-primary)'
               color = 'var(--color-text)'
               endIcon = <XCircle size={20} weight="bold" />
-              endLabel = 'Review'
+              endLabel = t('Review')
             }
           } else if (opt === sel) {
             border = 'var(--color-primary)'
@@ -162,11 +163,11 @@ export function QuizFlow({ quiz, studentId, onDone }) {
 
       {!confirmed ? (
         <button onClick={confirm} disabled={!sel} style={{ width: '100%', padding: '12px', background: sel ? 'var(--color-primary)' : 'var(--color-primary-dim)', color: '#fff', border: 'none', borderRadius: 'var(--radius-md)', fontWeight: 600, cursor: sel ? 'pointer' : 'default', fontSize: '0.95rem' }}>
-          Confirm answer
+          {t('Confirm answer')}
         </button>
       ) : (
         <button onClick={next} style={{ width: '100%', padding: '12px', background: 'var(--color-primary)', color: '#fff', border: 'none', borderRadius: 'var(--radius-md)', fontWeight: 600, cursor: 'pointer', fontSize: '0.95rem', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-          <span>{idx + 1 < questions.length ? 'Next' : 'Finish quiz'}</span>
+          <span>{idx + 1 < questions.length ? t('Next') : t('Finish quiz')}</span>
           {idx + 1 < questions.length && <ArrowRight size={14} />}
         </button>
       )}
@@ -193,9 +194,9 @@ export default function CoursePage() {
   function relTime(iso) {
     if (!iso) return ''
     const diff = Date.now() - new Date(iso).getTime()
-    if (diff < 86400000) return 'Today'
-    if (diff < 604800000) return Math.floor(diff / 86400000) + 'd ago'
-    return Math.floor(diff / 604800000) + 'w ago'
+    if (diff < 86400000) return t('Today')
+    if (diff < 604800000) return tn(Math.floor(diff / 86400000), '{count} day ago', '{count} days ago')
+    return tn(Math.floor(diff / 604800000), '{count} week ago', '{count} weeks ago')
   }
 
   return (
@@ -208,7 +209,7 @@ export default function CoursePage() {
           <h1 style={{ fontSize: '1.35rem', fontWeight: 800, margin: 0 }}>{decoded}</h1>
         </div>
         <p style={{ color: 'var(--color-text-muted)', fontSize: '0.88rem', margin: '0 0 12px' }}>
-          {materials.length} material{materials.length !== 1 ? 's' : ''} and {quizzes.length} quiz{quizzes.length !== 1 ? 'zes' : ''}
+          {tn(materials.length, '{count} material', '{count} materials')}{' · '}{tn(quizzes.length, '{count} quiz', '{count} quizzes')}
         </p>
         {subjectMastery.length > 0 ? (
           <div style={{ display: 'grid', gap: 8 }}>
@@ -229,28 +230,28 @@ export default function CoursePage() {
             })}
           </div>
         ) : (
-          <div style={{ fontSize: '0.82rem', color: 'var(--color-text-hint)' }}>No activity yet for this subject.</div>
+          <div style={{ fontSize: '0.82rem', color: 'var(--color-text-hint)' }}>{t('No activity yet for this subject.')}</div>
         )}
       </div>
 
       <div style={{ display: 'flex', gap: 8, marginBottom: 18, flexWrap: 'wrap' }}>
         <button onClick={() => { setTab('materials'); setTakingQuiz(null) }} style={{ padding: '9px 14px', borderRadius: 'var(--radius-md)', fontWeight: tab === 'materials' ? 700 : 500, background: tab === 'materials' ? 'var(--color-primary)' : 'transparent', color: tab === 'materials' ? '#fff' : 'var(--color-text-muted)', border: tab === 'materials' ? 'none' : '1px solid var(--color-border)', cursor: 'pointer', fontSize: '0.88rem', display: 'inline-flex', alignItems: 'center', gap: 8 }}>
           <FileText size={16} />
-          <span>Materials {!matLoad && `(${materials.length})`}</span>
+          <span>{t('Materials')}{' '}{!matLoad && `(${materials.length})`}</span>
         </button>
         <button onClick={() => { setTab('quizzes'); setTakingQuiz(null) }} style={{ padding: '9px 14px', borderRadius: 'var(--radius-md)', fontWeight: tab === 'quizzes' ? 700 : 500, background: tab === 'quizzes' ? 'var(--color-primary)' : 'transparent', color: tab === 'quizzes' ? '#fff' : 'var(--color-text-muted)', border: tab === 'quizzes' ? 'none' : '1px solid var(--color-border)', cursor: 'pointer', fontSize: '0.88rem', display: 'inline-flex', alignItems: 'center', gap: 8 }}>
           <PencilSimpleLine size={16} />
-          <span>Quizzes {!quizLoad && `(${quizzes.length})`}</span>
+          <span>{t('Quizzes')}{' '}{!quizLoad && `(${quizzes.length})`}</span>
         </button>
       </div>
 
       {tab === 'materials' && (
         matLoad ? (
-          <p style={{ color: 'var(--color-text-muted)' }}>Loading...</p>
+          <p style={{ color: 'var(--color-text-muted)' }}>{t('Loading...')}</p>
         ) : materials.length === 0 ? (
           <div className="surface-card" style={{ padding: '36px', textAlign: 'center', color: 'var(--color-text-muted)' }}>
             <FileText size={34} />
-            <div style={{ marginTop: 8 }}>No materials uploaded yet for this subject.</div>
+            <div style={{ marginTop: 8 }}>{t('No materials uploaded yet for this subject.')}</div>
           </div>
         ) : (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 12 }}>
@@ -260,11 +261,11 @@ export default function CoursePage() {
                   <span style={{ fontWeight: 700, fontSize: '0.92rem', flex: 1, lineHeight: 1.4 }}>{m.title}</span>
                   <TypeBadge path={m.file_path} />
                 </div>
-                {m.faiss_indexed ? <span style={{ fontSize: '0.72rem', color: 'var(--color-success)', display: 'inline-flex', alignItems: 'center', gap: 6 }}><CheckCircle size={13} />Indexed for AI</span> : null}
+                {m.faiss_indexed ? <span style={{ fontSize: '0.72rem', color: 'var(--color-success)', display: 'inline-flex', alignItems: 'center', gap: 6 }}><CheckCircle size={13} />{t('Indexed for AI')}</span> : null}
                 <span style={{ fontSize: '0.74rem', color: 'var(--color-text-hint)' }}>{relTime(m.created_at)}</span>
                 <button onClick={() => setViewing(m)} style={{ padding: '9px', background: 'var(--color-primary)', color: '#fff', border: 'none', borderRadius: 'var(--radius-md)', fontWeight: 600, cursor: 'pointer', fontSize: '0.88rem', marginTop: 'auto', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
                   <ArrowSquareOut size={14} />
-                  <span>Open</span>
+                  <span>{t('Open')}</span>
                 </button>
               </div>
             ))}
@@ -278,18 +279,18 @@ export default function CoursePage() {
             <div style={{ padding: '14px 16px', borderBottom: '1px solid var(--color-border)', display: 'flex', alignItems: 'center', gap: 12 }}>
               <button onClick={() => setTakingQuiz(null)} style={{ background: 'none', border: '1px solid var(--color-border)', color: 'var(--color-text-muted)', borderRadius: 'var(--radius-md)', padding: '6px 12px', cursor: 'pointer', fontSize: '0.85rem', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                 <X size={14} />
-                <span>Back</span>
+                <span>{t('Back')}</span>
               </button>
               <span style={{ fontWeight: 700 }}>{takingQuiz.title}</span>
             </div>
             <QuizFlow quiz={takingQuiz} studentId={studentId} onDone={() => setTakingQuiz(null)} />
           </div>
         ) : quizLoad ? (
-          <p style={{ color: 'var(--color-text-muted)' }}>Loading...</p>
+          <p style={{ color: 'var(--color-text-muted)' }}>{t('Loading...')}</p>
         ) : quizzes.length === 0 ? (
           <div className="surface-card" style={{ padding: '36px', textAlign: 'center', color: 'var(--color-text-muted)' }}>
             <ClipboardText size={34} />
-            <div style={{ marginTop: 8 }}>No quizzes assigned for this subject yet.</div>
+            <div style={{ marginTop: 8 }}>{t('No quizzes assigned for this subject yet.')}</div>
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -299,12 +300,12 @@ export default function CoursePage() {
                 <div style={{ flex: 1, minWidth: 140 }}>
                   <div style={{ fontWeight: 700, marginBottom: 2 }}>{q.title}</div>
                   <div style={{ fontSize: '0.78rem', color: 'var(--color-text-muted)' }}>
-                    {q.question_count} question{q.question_count !== 1 ? 's' : ''} · {q.assigned_to === 'all' ? 'Whole class' : 'Assigned to you'}
+                    {tn(q.question_count, '{count} question', '{count} questions')} · {q.assigned_to === 'all' ? t('Whole class') : t('Assigned to you')}
                   </div>
                 </div>
                 <button onClick={() => setTakingQuiz(q)} style={{ padding: '9px 18px', background: 'var(--color-primary)', color: '#fff', border: 'none', borderRadius: 'var(--radius-md)', fontWeight: 600, cursor: 'pointer', fontSize: '0.88rem', flexShrink: 0, display: 'inline-flex', alignItems: 'center', gap: 8 }}>
                   <Play size={14} />
-                  <span>Take quiz</span>
+                  <span>{t('Take quiz')}</span>
                 </button>
               </div>
             ))}

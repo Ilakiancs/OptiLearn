@@ -4,9 +4,7 @@ import { useOutletContext } from 'react-router-dom'
 import { CalendarDots, Clock, Sparkle, X } from '@phosphor-icons/react'
 import { getStudentSchedule } from '../api/client'
 import Spinner from '../components/Spinner'
-
-const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-const MONTH_NAMES = ['January','February','March','April','May','June','July','August','September','October','November','December']
+import { formatDate, monthName, t, weekdayShort } from '../i18n'
 
 function getCalendarDays(year, month) {
   const firstDay = new Date(year, month, 1)
@@ -25,12 +23,12 @@ function eventsForDay(events, date) {
 
 function fmtDate(iso) {
   if (!iso) return '—'
-  try { return new Date(iso).toLocaleDateString([], { weekday:'long', year:'numeric', month:'long', day:'numeric' }) } catch { return iso }
+  return formatDate(iso, { weekday:'long', year:'numeric', month:'long', day:'numeric' }) || iso
 }
 
 function fmtTime(iso) {
   if (!iso) return ''
-  try { return new Date(iso).toLocaleTimeString([], { hour:'2-digit', minute:'2-digit' }) } catch { return '' }
+  return formatDate(iso, { hour:'2-digit', minute:'2-digit' })
 }
 
 function EventDetailModal({ event, onClose }) {
@@ -74,7 +72,7 @@ function EventDetailModal({ event, onClose }) {
         </div>
 
         <button onClick={onClose} style={{ marginTop:20, width:'100%', padding:'11px', background:'#2a8dbf', color:'#fff', border:'none', borderRadius:10, fontWeight:700, cursor:'pointer', fontSize:'0.95rem' }}>
-          Got it
+          {t('Got it')}
         </button>
       </div>
     </div>
@@ -113,13 +111,13 @@ export default function CalendarPage() {
       <div className="surface-card" style={{ padding:16 }}>
         <h1 style={{ margin:0, display:'inline-flex', alignItems:'center', gap:8, fontSize:'1.2rem' }}>
           <CalendarDots size={22} weight="duotone" />
-          <span>Calendar</span>
+          <span>{t('Calendar')}</span>
         </h1>
         <div style={{ marginTop:8, color:'var(--text-muted)', fontSize:'0.84rem' }}>
-          Classes scheduled by your teacher — tap any event to see details.
+          {t('Classes scheduled by your teacher — tap any event to see details.')}
         </div>
         <div className="tid-banner" style={{ marginTop:10 }}>
-          If this feels busy, focus on one event at a time.
+          {t('If this feels busy, focus on one event at a time.')}
         </div>
       </div>
 
@@ -130,14 +128,14 @@ export default function CalendarPage() {
           {/* Month nav */}
           <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom:12 }}>
             <button onClick={prev} className="pill-button" style={{ padding:'6px 14px' }}>←</button>
-            <span style={{ fontWeight:700 }}>{MONTH_NAMES[current.month]} {current.year}</span>
+            <span style={{ fontWeight:700 }}>{monthName(current.month)} {current.year}</span>
             <button onClick={next} className="pill-button" style={{ padding:'6px 14px' }}>→</button>
           </div>
 
           {/* Day headers */}
           <div style={{ display:'grid', gridTemplateColumns:'repeat(7,1fr)', gap:2, marginBottom:4 }}>
-            {DAY_NAMES.map(d => (
-              <div key={d} style={{ textAlign:'center', fontSize:'0.72rem', color:'var(--text-muted)', fontWeight:600, padding:'4px 0' }}>{d}</div>
+            {[0, 1, 2, 3, 4, 5, 6].map(d => (
+              <div key={d} style={{ textAlign:'center', fontSize:'0.72rem', color:'var(--text-muted)', fontWeight:600, padding:'4px 0' }}>{weekdayShort(d)}</div>
             ))}
           </div>
 
@@ -167,7 +165,7 @@ export default function CalendarPage() {
                   ))}
                   {dayEvs.length>2 && (
                     <button onClick={() => setSelected(dayEvs[2])} style={{ background:'none', border:'none', fontSize:'0.6rem', color:'var(--text-muted)', cursor:'pointer', padding:0 }}>
-                      +{dayEvs.length-2} more
+                      {t('+{count} more', { count: dayEvs.length - 2 })}
                     </button>
                   )}
                 </div>
@@ -179,11 +177,11 @@ export default function CalendarPage() {
 
       {/* Upcoming */}
       <div className="surface-card" style={{ padding:16 }}>
-        <div style={{ fontWeight:700, marginBottom:10, fontSize:'0.95rem' }}>Upcoming (next 7 days)</div>
+        <div style={{ fontWeight:700, marginBottom:10, fontSize:'0.95rem' }}>{t('Upcoming (next 7 days)')}</div>
         {upcoming.length===0 ? (
           <div style={{ color:'var(--text-muted)', textAlign:'center', padding:'16px 0', fontSize:'0.9rem' }}>
             <Sparkle size={24} weight="duotone" style={{ display:'block', margin:'0 auto 8px' }} />
-            No classes scheduled in the next 7 days.
+            {t('No classes scheduled in the next 7 days.')}
           </div>
         ) : upcoming.map(ev => (
           <button key={ev.id} onClick={() => setSelected(ev)} style={{
@@ -203,7 +201,7 @@ export default function CalendarPage() {
               {ev.description && <div style={{ fontSize:'0.78rem', color:'var(--text-muted)', marginTop:2, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{ev.description}</div>}
             </div>
             <div style={{ fontSize:'0.78rem', color:'var(--text-muted)', textAlign:'right', flexShrink:0 }}>
-              <div>{new Date(ev.start_datetime).toLocaleDateString([],{weekday:'short',month:'short',day:'numeric'})}</div>
+              <div>{formatDate(ev.start_datetime, { weekday:'short', month:'short', day:'numeric' })}</div>
               <div style={{ display:'flex', alignItems:'center', gap:4, justifyContent:'flex-end', marginTop:2 }}>
                 <Clock size={11} /> {fmtTime(ev.start_datetime)}
               </div>

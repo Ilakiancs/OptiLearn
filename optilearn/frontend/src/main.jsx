@@ -11,6 +11,7 @@ import { createRoot } from 'react-dom/client'
 import { registerSW } from 'virtual:pwa-register'
 import App from './App'
 import { ThemeProvider } from './context/ThemeContext'
+import { I18nProvider } from './i18n'
 import { _setPrompt } from './pwaInstall'
 import './styles/app.css'
 
@@ -53,7 +54,9 @@ if (isDesktopMode) {
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <ThemeProvider>
-      <App />
+      <I18nProvider>
+        <App />
+      </I18nProvider>
     </ThemeProvider>
   </StrictMode>
 )

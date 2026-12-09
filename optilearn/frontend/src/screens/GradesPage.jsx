@@ -2,6 +2,7 @@ import { useOutletContext } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { ChartBar, CheckCircle, Gauge, GraduationCap, TrendUp } from '@phosphor-icons/react'
 import { getStudentProgress } from '../api/client'
+import { levelLabel, t, tk } from '../i18n'
 
 function MasteryRow({ topic, value }) {
   const pct = Math.round(value * 100)
@@ -34,17 +35,17 @@ export default function GradesPage() {
       <div className="surface-card" style={{ padding: 16 }}>
         <h1 style={{ margin: 0, display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: '1.2rem' }}>
           <ChartBar size={22} weight="duotone" />
-          <span>Results</span>
+          <span>{t('Results')}</span>
         </h1>
-        <div style={{ marginTop: 8, color: 'var(--text-muted)', fontSize: '0.84rem' }}>Review learning outcomes without pressure. Use this as guidance, not judgment.</div>
+        <div style={{ marginTop: 8, color: 'var(--text-muted)', fontSize: '0.84rem' }}>{t('Review learning outcomes without pressure. Use this as guidance, not judgment.')}</div>
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 10 }}>
         {[
-          [Gauge, 'Average', avg === null ? '—' : `${avg}%`],
-          [GraduationCap, 'Topics', mastery.length],
-          [CheckCircle, 'Quizzes', quizzes.length],
-          [TrendUp, 'Level', progress?.level || '—'],
+          [Gauge, tk('Average'), avg === null ? '—' : `${avg}%`],
+          [GraduationCap, tk('Topics'), mastery.length],
+          [CheckCircle, tk('Quizzes'), quizzes.length],
+          [TrendUp, tk('Level'), progress?.level ? levelLabel(progress.level) : '—'],
         ].map(([Icon, label, value]) => (
           <div className="surface-card" key={label} style={{ padding: 14 }}>
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
@@ -52,7 +53,7 @@ export default function GradesPage() {
                 <Icon size={18} weight="duotone" />
               </span>
               <div>
-                <div style={{ color: 'var(--text-muted)', fontSize: '0.78rem' }}>{label}</div>
+                <div style={{ color: 'var(--text-muted)', fontSize: '0.78rem' }}>{t(label)}</div>
                 <div style={{ fontWeight: 800 }}>{isLoading ? '…' : value}</div>
               </div>
             </div>
@@ -61,11 +62,11 @@ export default function GradesPage() {
       </div>
 
       <div className="surface-card" style={{ padding: 16, display: 'grid', gap: 10 }}>
-        <div style={{ fontWeight: 700 }}>Topic mastery</div>
+        <div style={{ fontWeight: 700 }}>{t('Topic mastery')}</div>
         {isLoading ? (
-          <div style={{ color: 'var(--text-muted)' }}>Loading…</div>
+          <div style={{ color: 'var(--text-muted)' }}>{t('Loading…')}</div>
         ) : mastery.length === 0 ? (
-          <div style={{ color: 'var(--text-muted)' }}>No mastery data yet.</div>
+          <div style={{ color: 'var(--text-muted)' }}>{t('No mastery data yet.')}</div>
         ) : (
           mastery.map((item, idx) => <MasteryRow key={`${item.topic}-${idx}`} topic={item.topic} value={item.mastery} />)
         )}

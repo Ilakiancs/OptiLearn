@@ -19,6 +19,7 @@ import {
 } from '../../api/client'
 import { useLiveQuizSocket } from '../../hooks/useLiveQuizSocket'
 import { showAlert, showConfirm } from '../../components/AppDialog'
+import { t } from '../../i18n'
 
 const CHOICE_COLORS = ['#3f73e8', '#7c4dff', '#1fb7a6', '#7cc24a']
 const CHOICE_LABELS = ['A', 'B', 'C', 'D']
@@ -120,7 +121,7 @@ export default function LiveQuizHost() {
         setCurrentQIndex(data.current_question_index)
       })
       .catch(async () => {
-        await showAlert('Game not found or has expired.')
+        await showAlert(t('Game not found or has expired.'))
         navigate('/teacher')
       })
   }, [gameId, navigate])
@@ -194,7 +195,7 @@ export default function LiveQuizHost() {
     try {
       // If we're on the last question, end the game instead of advancing
       if (currentQIndex + 1 >= totalQ) {
-        if (!(await showConfirm('End the game and show results? This will save all student progress.', { confirmLabel: 'End game' }))) {
+        if (!(await showConfirm(t('End the game and show results? This will save all student progress.'), { confirmLabel: t('End game') }))) {
           setActionLoading(false)
           return
         }
@@ -207,7 +208,7 @@ export default function LiveQuizHost() {
         setAnswerCount(0)
       }
     } catch (err) {
-      showAlert(err.message || 'Could not complete action.')
+      showAlert(err.message || t('Could not complete action.'))
     } finally {
       setActionLoading(false)
     }
@@ -218,7 +219,7 @@ export default function LiveQuizHost() {
     try {
       await revealLiveAnswer(gameId)
     } catch (err) {
-      showAlert(err.message || 'Could not reveal.')
+      showAlert(err.message || t('Could not reveal.'))
     } finally {
       setActionLoading(false)
     }
@@ -227,12 +228,12 @@ export default function LiveQuizHost() {
   const handleBack = useCallback(async () => {
     // If a quiz is in progress, end it before leaving.
     if (phase === 'quiz') {
-      if (!(await showConfirm('Leaving will end the game and show results. End now?', { confirmLabel: 'End game' }))) return
+      if (!(await showConfirm(t('Leaving will end the game and show results. End now?'), { confirmLabel: t('End game') }))) return
       setActionLoading(true)
       try {
         await endLiveGame(gameId)
       } catch (err) {
-        showAlert(err.message || 'Could not end game.')
+        showAlert(err.message || t('Could not end game.'))
         return
       } finally {
         setActionLoading(false)
@@ -242,12 +243,12 @@ export default function LiveQuizHost() {
   }, [gameId, phase, navigate])
 
   const handleKick = useCallback(async (participantId, nickname) => {
-    if (!(await showConfirm(`Remove ${nickname} from the quiz?`, { confirmLabel: 'Remove', danger: true }))) return
+    if (!(await showConfirm(t('Remove {name} from the quiz?', { name: nickname }), { confirmLabel: t('Remove'), danger: true }))) return
     try {
       await kickLiveParticipant(gameId, participantId)
       // Participant will be removed when WebSocket broadcasts the participant_kicked message
     } catch (err) {
-      showAlert(err.message || 'Could not remove student.')
+      showAlert(err.message || t('Could not remove student.'))
     }
   }, [gameId])
 
@@ -287,7 +288,7 @@ export default function LiveQuizHost() {
                 }}
               >
                 <ArrowLeft size={16} weight="bold" />
-                Dashboard
+                {t('Dashboard')}
               </button>
               <div>
                 <h1 style={{ margin: '0 0 8px', fontSize: '2rem', fontWeight: 900, display: 'inline-flex', alignItems: 'center', gap: 12, color: 'var(--text)' }}>
@@ -299,10 +300,10 @@ export default function LiveQuizHost() {
                   }}>
                     <GameController size={28} weight="fill" color="var(--accent)" />
                   </span>
-                  <span>{gameInfo?.quiz_title || 'Live Quiz'}</span>
+                  <span>{gameInfo?.quiz_title || t('Live Quiz')}</span>
                 </h1>
                 <div style={{ color: 'var(--text-muted)', fontSize: '0.95rem', fontWeight: 500 }}>
-                  {totalQ} questions • {participantCount} players
+                  {t('{totalQ} questions • {participantCount} players', { totalQ, participantCount })}
                 </div>
               </div>
             </div>
@@ -313,7 +314,7 @@ export default function LiveQuizHost() {
                 animation: connected ? 'pulse 2s infinite' : 'none',
               }} />
               <span style={{ color: connected ? 'var(--success)' : 'var(--accent)', fontSize: '0.9rem', fontWeight: 600 }}>
-                {connected ? 'Live Connection' : 'Reconnecting…'}
+                {connected ? t('Live Connection') : t('Reconnecting…')}
               </span>
             </div>
           </div>
@@ -329,7 +330,7 @@ export default function LiveQuizHost() {
             }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }}>
                 <h2 style={{ margin: 0, fontSize: '1rem', fontWeight: 800, color: 'var(--text)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
-                  Players Joined
+                  {t('Players Joined')}
                 </h2>
                 <span style={{
                   background: 'var(--accent)',
@@ -403,7 +404,7 @@ export default function LiveQuizHost() {
                         e.target.style.background = 'rgba(0,0,0,0)'
                         e.target.style.color = 'var(--accent)'
                       }}
-                      title="Remove student"
+                      title={t('Remove student')}
                     >
                       <X size={18} weight="bold" />
                     </button>
@@ -411,7 +412,7 @@ export default function LiveQuizHost() {
                 ))}
                 {participants.length === 0 && (
                   <div style={{ color: 'var(--text-muted)', fontSize: '0.95rem', padding: '20px 0', gridColumn: '1 / -1', textAlign: 'center' }}>
-                    No players yet. Share the PIN below.
+                    {t('No players yet. Share the PIN below.')}
                   </div>
                 )}
               </div>
@@ -428,7 +429,7 @@ export default function LiveQuizHost() {
                 boxShadow: `0 8px 24px var(--accent)20`,
               }}>
                 <div style={{ fontSize: '0.8rem', color: 'var(--accent)', marginBottom: 16, fontWeight: 800, letterSpacing: '0.1em', textTransform: 'uppercase' }}>
-                  Game PIN
+                  {t('Game PIN')}
                 </div>
 
                 <div style={{
@@ -452,7 +453,7 @@ export default function LiveQuizHost() {
                   color: 'var(--text)',
                   lineHeight: 1.5,
                 }}>
-                  <div style={{ color: 'var(--text-muted)', fontSize: '0.8rem', marginBottom: 4 }}>Share with students:</div>
+                  <div style={{ color: 'var(--text-muted)', fontSize: '0.8rem', marginBottom: 4 }}>{t('Share with students:')}</div>
                   <strong style={{ color: 'var(--accent)' }}>{joinUrl}</strong>
                 </div>
               </div>
@@ -482,7 +483,7 @@ export default function LiveQuizHost() {
                 onMouseEnter={(e) => !actionLoading && (e.target.style.transform = 'scale(1.02)')}
                 onMouseLeave={(e) => !actionLoading && (e.target.style.transform = 'scale(1)')}
               >
-                {actionLoading ? <><HourglassHigh size={20} weight="bold" /><span>Starting…</span></> : <><RocketLaunch size={20} weight="bold" /><span>{`Start Game (${participantCount})`}</span></>}
+                {actionLoading ? <><HourglassHigh size={20} weight="bold" /><span>{t('Starting…')}</span></> : <><RocketLaunch size={20} weight="bold" /><span>{t('Start Game ({count})', { count: participantCount })}</span></>}
               </button>
             </div>
           </div>
@@ -544,15 +545,15 @@ export default function LiveQuizHost() {
             }}
           >
             <ArrowLeft size={16} weight="bold" />
-            Dashboard
+            {t('Dashboard')}
           </button>
 
           <div style={{ flex: 1 }}>
             <div style={{ fontWeight: 800, fontSize: '1.05rem', color: 'var(--text)' }}>
-              {gameInfo?.quiz_title || 'Live Quiz'}
+              {gameInfo?.quiz_title || t('Live Quiz')}
             </div>
             <div style={{ color: 'var(--text-muted)', fontSize: '0.8rem', fontWeight: 500 }}>
-              Q{currentQIndex + 1} of {totalQ} • {participantCount} players
+              {t('Q{current} of {totalQ} • {participantCount} players', { current: currentQIndex + 1, totalQ, participantCount })}
             </div>
           </div>
 
@@ -569,7 +570,7 @@ export default function LiveQuizHost() {
             border: '1px solid var(--accent)',
           }}>
             <ClipboardText size={18} weight="bold" />
-            <span>{answerCount}/{participantCount} answered</span>
+            <span>{t('{answerCount}/{participantCount} answered', { answerCount, participantCount })}</span>
           </div>
         </div>
 
@@ -584,10 +585,10 @@ export default function LiveQuizHost() {
             boxShadow: 'var(--shadow)',
           }}>
             <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem', fontWeight: 700, textTransform: 'uppercase', marginBottom: 14, letterSpacing: '0.07em' }}>
-              Question {currentQIndex + 1} of {totalQ}
+            {t('Question {current} of {total}', { current: currentQIndex + 1, total: totalQ })}
             </div>
             <h2 style={{ margin: 0, fontSize: '1.8rem', fontWeight: 800, lineHeight: 1.4, color: 'var(--text)' }}>
-              {currentQ?.body || 'Loading question…'}
+              {currentQ?.body || t('Loading question…')}
             </h2>
           </div>
 
@@ -601,7 +602,7 @@ export default function LiveQuizHost() {
               boxShadow: 'var(--shadow)',
             }}>
               <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: 24, fontWeight: 800, textAlign: 'center', textTransform: 'uppercase', letterSpacing: '0.07em' }}>
-                Answer Distribution
+                {t('Answer Distribution')}
               </div>
               <div style={{ display: 'flex', gap: 18, alignItems: 'flex-end', height: 220 }}>
                 {choices.map((choice, i) => (
@@ -627,7 +628,7 @@ export default function LiveQuizHost() {
             }}>
               <div style={{ marginBottom: 16 }}><HourglassHigh size={52} weight="fill" color="var(--accent)" /></div>
               <div style={{ color: 'var(--text-muted)', fontSize: '1.05rem', fontWeight: 600, marginBottom: 20 }}>
-                Waiting for students to answer…
+                {t('Waiting for students to answer…')}
               </div>
               <div style={{
                 marginTop: 20,
@@ -645,7 +646,7 @@ export default function LiveQuizHost() {
                 }} />
               </div>
               <div style={{ color: 'var(--text-muted)', fontSize: '0.9rem', marginTop: 12, fontWeight: 600 }}>
-                {answerCount} / {participantCount} answered
+                {t('{answerCount} / {participantCount} answered', { answerCount, participantCount })}
               </div>
             </div>
           )}
@@ -720,7 +721,7 @@ export default function LiveQuizHost() {
                 onMouseLeave={(e) => !actionLoading && (e.target.style.transform = 'scale(1)')}
               >
                 <Eye size={20} weight="bold" />
-                <span>Reveal Answer</span>
+                <span>{t('Reveal Answer')}</span>
               </button>
             )}
             {isRevealed && (
@@ -750,7 +751,7 @@ export default function LiveQuizHost() {
                 onMouseEnter={(e) => !actionLoading && (e.target.style.transform = 'scale(1.04)')}
                 onMouseLeave={(e) => !actionLoading && (e.target.style.transform = 'scale(1)')}
               >
-                {currentQIndex + 1 >= totalQ ? <><Trophy size={20} weight="bold" /><span>Show Results</span></> : <><ArrowRight size={20} weight="bold" /><span>Next Question</span></>}
+                {currentQIndex + 1 >= totalQ ? <><Trophy size={20} weight="bold" /><span>{t('Show Results')}</span></> : <><ArrowRight size={20} weight="bold" /><span>{t('Next Question')}</span></>}
               </button>
             )}
           </div>
@@ -778,10 +779,10 @@ export default function LiveQuizHost() {
           <div style={{ textAlign: 'center', marginBottom: 32 }}>
             <div style={{ marginBottom: 12 }}><Trophy size={48} weight="fill" /></div>
             <h1 style={{ margin: '0 0 6px', fontSize: '2rem', fontWeight: 800 }}>
-              Game Over!
+              {t('Game Over!')}
             </h1>
             <div style={{ color: 'var(--text-muted)' }}>
-              {gameInfo?.quiz_title || 'Live Quiz'} • {leaderboard.length} players
+              {gameInfo?.quiz_title || t('Live Quiz')}{' '}{'• '}{t('{count} players', { count: leaderboard.length })}
             </div>
           </div>
 
@@ -800,11 +801,11 @@ export default function LiveQuizHost() {
               fontSize: '0.8rem',
               letterSpacing: '0.05em',
             }}>
-              FINAL LEADERBOARD
+              {t('FINAL LEADERBOARD')}
             </div>
             {leaderboard.length === 0 && (
               <div style={{ padding: '24px', color: 'var(--text-muted)', textAlign: 'center' }}>
-                No players participated.
+                {t('No players participated.')}
               </div>
             )}
             {leaderboard.map((p, i) => (
@@ -864,7 +865,7 @@ export default function LiveQuizHost() {
               }}
             >
               <ArrowLeft size={16} weight="bold" />
-              Back to Dashboard
+              {t('Back to Dashboard')}
             </button>
           </div>
         </div>
@@ -874,7 +875,7 @@ export default function LiveQuizHost() {
 
   return (
     <div style={{ minHeight: '100vh', background: '#0a0a1a', display: 'grid', placeItems: 'center', color: '#fff', fontFamily: 'Inter, sans-serif' }}>
-      Loading game…
+      {t('Loading game…')}
     </div>
   )
 }

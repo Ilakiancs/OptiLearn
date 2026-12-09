@@ -6,6 +6,7 @@ import { FileZip, DownloadSimple, WarningCircle } from '@phosphor-icons/react'
 import MasteryBadge from '../components/MasteryBadge'
 import FormattedText from '../components/FormattedText'
 import Spinner from '../components/Spinner'
+import { gradeLabel, languageName, levelLabel, t, timeAgo, tk } from '../i18n'
 
 const BASE = window.location.origin
 
@@ -23,14 +24,7 @@ function masteryColor(val) {
   return 'green'
 }
 
-function relativeTime(iso) {
-  if (!iso) return '—'
-  const diff = Date.now() - new Date(iso).getTime()
-  if (diff < 60000) return 'Just now'
-  if (diff < 3600000) return Math.floor(diff / 60000) + 'm ago'
-  if (diff < 86400000) return Math.floor(diff / 3600000) + 'h ago'
-  return Math.floor(diff / 86400000) + 'd ago'
-}
+const relativeTime = timeAgo
 
 function MasteryBar({ topic, mastery, level }) {
   const key = masteryColor(mastery)
@@ -47,14 +41,14 @@ function MasteryBar({ topic, mastery, level }) {
           background: col.bar, borderRadius: 4, transition: 'width 0.5s',
         }} />
       </div>
-      <div style={{ fontSize: '0.75rem', color: 'var(--color-text-hint)', marginTop: 2 }}>{level}</div>
+      <div style={{ fontSize: '0.75rem', color: 'var(--color-text-hint)', marginTop: 2 }}>{levelLabel(level)}</div>
     </div>
   )
 }
 
 function ScoreSparkline({ quizzes, topic }) {
   const relevant = quizzes.filter(q => q.topic === topic).slice(0, 10).reverse()
-  if (relevant.length === 0) return <span style={{ color: 'var(--color-text-hint)', fontSize: '0.8rem' }}>No data</span>
+  if (relevant.length === 0) return <span style={{ color: 'var(--color-text-hint)', fontSize: '0.8rem' }}>{t('No data')}</span>
 
   const W = 180, H = 46
   const PAD = 6
@@ -118,7 +112,7 @@ export default function StudentProgress() {
       setExportPin('')
       setDeletePromptOpen(true)
     } catch (err) {
-      setExportError(err.message || 'Export could not be completed.')
+      setExportError(err.message || t('Export could not be completed.'))
     } finally {
       setExportBusy(false)
     }
@@ -133,7 +127,7 @@ export default function StudentProgress() {
       // Deletion successful, navigate back to dashboard
       navigate('/teacher?view=manage', { replace: true })
     } catch (err) {
-      setDeletePromptError(err.message || 'Record could not be removed.')
+      setDeletePromptError(err.message || t('Record could not be removed.'))
     } finally {
       setDeletePromptBusy(false)
     }
@@ -198,7 +192,7 @@ export default function StudentProgress() {
 
   if (error || !progress) return (
     <div style={{ minHeight: '100vh', background: 'var(--color-bg)', padding: 24, color: 'var(--color-danger)' }}>
-      Could not load student data. <Link to="/teacher">← Back</Link>
+      {t('Could not load student data.')}{' '}<Link to="/teacher">{t('← Back')}</Link>
     </div>
   )
 
@@ -210,10 +204,10 @@ export default function StudentProgress() {
 
       <header style={{ padding: '14px 20px', borderBottom: '1px solid var(--color-border)', background: 'var(--color-surface)', display: 'flex', alignItems: 'center', gap: 12 }}>
         <Link to="/teacher" style={{ color: 'var(--color-text-muted)', textDecoration: 'none', fontSize: '0.9rem', minHeight: 44, display: 'inline-flex', alignItems: 'center', paddingRight: 12 }}>
-          ← Back to Dashboard
+          {t('← Back to Dashboard')}
         </Link>
         <span style={{ fontWeight: 700, fontSize: '1.05rem', flex: 1 }}>
-          {student.name} — Progress
+          {t('{name} — Progress', { name: student.name })}
         </span>
         <button
           type="button"
@@ -234,7 +228,7 @@ export default function StudentProgress() {
           }}
         >
           <DownloadSimple size={16} weight="bold" />
-          Export Profile
+          {t('Export Profile')}
         </button>
         <MasteryBadge level={level} />
       </header>
@@ -244,24 +238,24 @@ export default function StudentProgress() {
         {/* Summary strip */}
         <div style={{ display: 'flex', gap: 16, marginBottom: 24, flexWrap: 'wrap' }}>
           {[
-            ['Language', student.language],
-            ['Grade', student.grade_level],
-            ['Age', student.age || '—'],
-            ['Last active', relativeTime(student.last_active)],
-            ['Topics studied', mastery_by_topic.length],
+            [tk('Language'), languageName(student.language, student.language)],
+            [tk('Grade'), gradeLabel(student.grade_level)],
+            [tk('Age'), student.age || '—'],
+            [tk('Last active'), relativeTime(student.last_active)],
+            [tk('Topics studied'), mastery_by_topic.length],
           ].map(([label, val]) => (
             <div key={label} style={{ ...card, padding: '14px 18px', marginBottom: 0, flex: 1, minWidth: 100, textAlign: 'center' }}>
               <div style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--color-primary)' }}>{val}</div>
-              <div style={{ fontSize: '0.78rem', color: 'var(--color-text-muted)', marginTop: 2 }}>{label}</div>
+              <div style={{ fontSize: '0.78rem', color: 'var(--color-text-muted)', marginTop: 2 }}>{t(label)}</div>
             </div>
           ))}
         </div>
 
         {/* Mastery bars */}
         <section style={card}>
-          <h2 style={sectionHead}>Mastery by Topic</h2>
+          <h2 style={sectionHead}>{t('Mastery by Topic')}</h2>
           {mastery_by_topic.length === 0
-            ? <p style={{ color: 'var(--color-text-hint)' }}>No topics assessed yet.</p>
+            ? <p style={{ color: 'var(--color-text-hint)' }}>{t('No topics assessed yet.')}</p>
             : mastery_by_topic.map(m => (
                 <MasteryBar key={m.topic} topic={m.topic} mastery={m.mastery} level={m.level} />
               ))
@@ -271,7 +265,7 @@ export default function StudentProgress() {
         {/* Quiz score sparklines */}
         {mastery_by_topic.length > 0 && recent_quizzes.length > 0 && (
           <section style={card}>
-            <h2 style={sectionHead}>Quiz Score History (last 10 per topic)</h2>
+            <h2 style={sectionHead}>{t('Quiz Score History (last 10 per topic)')}</h2>
             {mastery_by_topic.map(m => (
               <div key={m.topic} style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 12 }}>
                 <span style={{ width: 160, fontSize: '0.85rem', color: 'var(--color-text-muted)', flexShrink: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.topic}</span>
@@ -283,16 +277,16 @@ export default function StudentProgress() {
 
         {/* Session history */}
         <section style={card}>
-          <h2 style={sectionHead}>Recent Sessions</h2>
+          <h2 style={sectionHead}>{t('Recent Sessions')}</h2>
           {sessions.length === 0
-            ? <p style={{ color: 'var(--color-text-hint)' }}>No sessions yet.</p>
+            ? <p style={{ color: 'var(--color-text-hint)' }}>{t('No sessions yet.')}</p>
             : (
               <div style={{ overflowX: 'auto' }}>
                 <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.875rem' }}>
                   <thead>
                     <tr style={{ borderBottom: '1px solid var(--color-border)' }}>
-                      {['Started', 'Messages', 'Topics'].map(h => (
-                        <th key={h} style={{ padding: '8px 12px', textAlign: 'left', color: 'var(--color-text-muted)', fontWeight: 600 }}>{h}</th>
+                      {[tk('Started'), tk('Messages'), tk('Topics')].map(h => (
+                        <th key={h} style={{ padding: '8px 12px', textAlign: 'left', color: 'var(--color-text-muted)', fontWeight: 600 }}>{t(h)}</th>
                       ))}
                     </tr>
                   </thead>
@@ -315,15 +309,15 @@ export default function StudentProgress() {
 
         {/* AI Report */}
         <section style={card}>
-          <h2 style={sectionHead}>AI Progress Report</h2>
+          <h2 style={sectionHead}>{t('AI Progress Report')}</h2>
           <div style={{ display: 'flex', gap: 10, marginBottom: 16, flexWrap: 'wrap', alignItems: 'center' }}>
             <select
               value={reportLang}
               onChange={e => setReportLang(e.target.value)}
               style={{ padding: '8px 12px', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-border)', background: 'var(--color-surface-2)', color: 'var(--color-text)', fontSize: '0.9rem' }}
             >
-              {[['en','English'],['ar','Arabic'],['fr','French'],['sw','Swahili'],['so','Somali'],['am','Amharic']].map(([code, label]) => (
-                <option key={code} value={code}>{label}</option>
+              {[['si','Sinhala'],['ta','Tamil'],['en','English'],['ar','Arabic'],['fr','French'],['sw','Swahili'],['so','Somali'],['am','Amharic']].map(([code, label]) => (
+                <option key={code} value={code}>{languageName(code, label)}</option>
               ))}
             </select>
             <button
@@ -335,7 +329,7 @@ export default function StudentProgress() {
                 fontSize: '0.9rem', fontWeight: 600, cursor: 'pointer',
               }}
             >
-              {streaming ? 'Stop' : 'Generate AI Report'}
+              {streaming ? t('Stop') : t('Generate AI Report')}
             </button>
           </div>
           {(reportText || streaming) && (
@@ -367,11 +361,11 @@ export default function StudentProgress() {
                 <DownloadSimple size={20} weight="duotone" />
               </div>
               <div>
-                <h3 style={{ margin: 0, fontSize: '1.1rem' }}>Export Student Profile</h3>
+                <h3 style={{ margin: 0, fontSize: '1.1rem' }}>{t('Export Student Profile')}</h3>
                 <div style={{ color: 'var(--color-text-muted)', fontSize: '0.85rem' }}>{student.name}</div>
               </div>
             </div>
-            <p style={{ margin: 0, color: 'var(--color-text-muted)', fontSize: '0.9rem' }}>Enter the student PIN to download the encrypted ZIP archive.</p>
+            <p style={{ margin: 0, color: 'var(--color-text-muted)', fontSize: '0.9rem' }}>{t('Enter the student PIN to download the encrypted ZIP archive.')}</p>
             <input
               value={exportPin}
               onChange={(e) => setExportPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
@@ -382,9 +376,9 @@ export default function StudentProgress() {
             />
             {exportError && <div style={{ background: '#FFF3E0', color: '#FF9800', borderRadius: 10, padding: 10, fontSize: '0.85rem' }}>{exportError}</div>}
             <div style={{ display: 'flex', gap: 10 }}>
-              <button type="button" onClick={() => { setExportOpen(false); setExportPin(''); setExportError('') }} style={{ flex: 1, minHeight: 44, padding: '10px 14px', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-md)', background: 'var(--color-surface-2)', color: 'var(--color-text)', fontSize: '0.9rem', fontWeight: 600, cursor: 'pointer' }}>Cancel</button>
+              <button type="button" onClick={() => { setExportOpen(false); setExportPin(''); setExportError('') }} style={{ flex: 1, minHeight: 44, padding: '10px 14px', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-md)', background: 'var(--color-surface-2)', color: 'var(--color-text)', fontSize: '0.9rem', fontWeight: 600, cursor: 'pointer' }}>{t('Cancel')}</button>
               <button type="button" onClick={submitExport} disabled={exportBusy || !exportPin} style={{ flex: 1, minHeight: 44, padding: '10px 14px', borderRadius: 'var(--radius-md)', border: 'none', background: 'var(--color-primary)', color: '#fff', fontSize: '0.9rem', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, opacity: exportBusy || !exportPin ? 0.7 : 1 }}>
-                {exportBusy ? 'Exporting...' : 'Export ZIP'}
+                {exportBusy ? t('Exporting...') : t('Export ZIP')}
               </button>
             </div>
           </div>
@@ -400,16 +394,16 @@ export default function StudentProgress() {
                 <WarningCircle size={20} weight="duotone" />
               </div>
               <div>
-                <h3 style={{ margin: 0, fontSize: '1.1rem' }}>Delete student record?</h3>
+                <h3 style={{ margin: 0, fontSize: '1.1rem' }}>{t('Delete student record?')}</h3>
                 <div style={{ color: 'var(--color-text-muted)', fontSize: '0.85rem' }}>{student.name}</div>
               </div>
             </div>
-            <p style={{ margin: 0, color: 'var(--color-text-muted)', fontSize: '0.9rem' }}>The ZIP has been downloaded. Do you want to delete this student record from the system now?</p>
+            <p style={{ margin: 0, color: 'var(--color-text-muted)', fontSize: '0.9rem' }}>{t('The ZIP has been downloaded. Do you want to delete this student record from the system now?')}</p>
             {deletePromptError && <div style={{ background: '#FFF3E0', color: '#FF9800', borderRadius: 10, padding: 10, fontSize: '0.85rem' }}>{deletePromptError}</div>}
             <div style={{ display: 'flex', gap: 10 }}>
-              <button type="button" onClick={() => { setDeletePromptOpen(false); setDeletePromptError(''); navigate('/teacher?view=manage', { replace: true }); }} style={{ flex: 1, minHeight: 44, padding: '10px 14px', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-md)', background: 'var(--color-surface-2)', color: 'var(--color-text)', fontSize: '0.9rem', fontWeight: 600, cursor: 'pointer' }} disabled={deletePromptBusy}>Keep Record</button>
+              <button type="button" onClick={() => { setDeletePromptOpen(false); setDeletePromptError(''); navigate('/teacher?view=manage', { replace: true }); }} style={{ flex: 1, minHeight: 44, padding: '10px 14px', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-md)', background: 'var(--color-surface-2)', color: 'var(--color-text)', fontSize: '0.9rem', fontWeight: 600, cursor: 'pointer' }} disabled={deletePromptBusy}>{t('Keep Record')}</button>
               <button type="button" onClick={confirmDeleteAfterExport} disabled={deletePromptBusy} style={{ flex: 1, minHeight: 44, padding: '10px 14px', borderRadius: 'var(--radius-md)', border: 'none', background: 'var(--color-primary)', color: '#fff', fontSize: '0.9rem', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', opacity: deletePromptBusy ? 0.7 : 1 }}>
-                {deletePromptBusy ? 'Deleting...' : 'Delete Record'}
+                {deletePromptBusy ? t('Deleting...') : t('Delete Record')}
               </button>
             </div>
           </div>

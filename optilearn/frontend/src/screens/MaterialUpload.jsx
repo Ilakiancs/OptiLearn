@@ -4,6 +4,7 @@ import { uploadMaterial, listMaterials } from '../api/client'
 import { FileText } from '@phosphor-icons/react'
 import SubjectComboInput from '../components/SubjectComboInput'
 import Spinner from '../components/Spinner'
+import { t, timeAgo, tk } from '../i18n'
 
 const ALLOWED = ['.pdf', '.txt', '.png', '.jpg', '.jpeg', '.webp']
 const ACCEPT = '.pdf,.txt,.png,.jpg,.jpeg,.webp,application/pdf,text/plain,image/png,image/jpeg,image/webp'
@@ -14,14 +15,8 @@ function formatSize(bytes) {
   return `${(bytes / 1048576).toFixed(1)} MB`
 }
 
-function relativeTime(iso) {
-  if (!iso) return '—'
-  const diff = Date.now() - new Date(iso).getTime()
-  if (diff < 60000) return 'Just now'
-  if (diff < 3600000) return Math.floor(diff / 60000) + 'm ago'
-  if (diff < 86400000) return Math.floor(diff / 3600000) + 'h ago'
-  return Math.floor(diff / 86400000) + 'd ago'
-}
+const relativeTime = timeAgo
+const SUBJECT_REQUIRED = tk('Subject is required. Choose an existing subject or press Add to confirm a new one.')
 
 export default function MaterialUpload({ embedded = false }) {
   const qc = useQueryClient()
@@ -71,10 +66,10 @@ export default function MaterialUpload({ embedded = false }) {
   }, [materials, materialSearch])
 
   function validateFile(file) {
-    if (!file) return 'No file selected.'
+    if (!file) return t('No file selected.')
     const ext = '.' + file.name.split('.').pop().toLowerCase()
-    if (!ALLOWED.includes(ext)) return `File type not supported. Allowed: ${ALLOWED.join(', ')}`
-    if (file.size > 50 * 1024 * 1024) return 'File too large — max 50 MB.'
+    if (!ALLOWED.includes(ext)) return t('File type not supported. Allowed: {types}', { types: ALLOWED.join(', ') })
+    if (file.size > 50 * 1024 * 1024) return t('File too large — max 50 MB.')
     return null
   }
 
@@ -95,11 +90,11 @@ export default function MaterialUpload({ embedded = false }) {
 
   function handleSubmit(e) {
     e.preventDefault()
-    if (!selectedFile) { setError('Please select a file.'); return }
-    if (!title.trim()) { setError('Title is required.'); return }
-    if (!subject.trim()) { setError('Subject is required. Choose an existing subject or press Add to confirm a new one.'); return }
+    if (!selectedFile) { setError(t('Please select a file.')); return }
+    if (!title.trim()) { setError(t('Title is required.')); return }
+    if (!subject.trim()) { setError(t(SUBJECT_REQUIRED)); return }
     setError('')
-    setUploadProgress('Uploading…')
+    setUploadProgress(t('Uploading…'))
     mutation.mutate({ file: selectedFile, title: title.trim(), subject: subject.trim() || undefined })
   }
 
@@ -118,7 +113,7 @@ export default function MaterialUpload({ embedded = false }) {
     <>
       {!embedded && (
         <header style={{ padding: '14px 20px', borderBottom: '1px solid var(--color-border)', background: 'var(--color-surface)', display: 'flex', alignItems: 'center', gap: 12 }}>
-          <span style={{ fontWeight: 700, fontSize: '1.05rem' }}>Upload Teaching Materials</span>
+          <span style={{ fontWeight: 700, fontSize: '1.05rem' }}>{t('Upload Teaching Materials')}</span>
         </header>
       )}
 
@@ -126,13 +121,13 @@ export default function MaterialUpload({ embedded = false }) {
         {embedded && (
           <section style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 20 }}>
             <FileText size={24} weight="duotone" color="var(--color-text)" />
-            <h1 style={{ margin: 0, fontSize: '1.3rem', color: 'var(--color-text)' }}>Upload Teaching Materials</h1>
+            <h1 style={{ margin: 0, fontSize: '1.3rem', color: 'var(--color-text)' }}>{t('Upload Teaching Materials')}</h1>
           </section>
         )}
 
         {/* Upload form */}
         <section style={card}>
-          <h2 style={sectionHead}>Add New Material</h2>
+          <h2 style={sectionHead}>{t('Add New Material')}</h2>
           <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
 
             {/* Drop zone — uses <label> so tap-to-browse works natively on iOS/Android */}
@@ -160,8 +155,8 @@ export default function MaterialUpload({ embedded = false }) {
               ) : (
                 <div>
                   <div style={{ marginBottom: 8, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}><FileText size={30} /></div>
-                  <div style={{ color: 'var(--color-text-muted)', fontSize: '0.95rem' }}>Tap to browse, or drag & drop</div>
-                  <div style={{ color: 'var(--color-text-hint)', fontSize: '0.8rem', marginTop: 6 }}>PDF, TXT, PNG, JPG, WEBP — max 50 MB</div>
+                  <div style={{ color: 'var(--color-text-muted)', fontSize: '0.95rem' }}>{t('Tap to browse, or drag & drop')}</div>
+                  <div style={{ color: 'var(--color-text-hint)', fontSize: '0.8rem', marginTop: 6 }}>{t('PDF, TXT, PNG, JPG, WEBP — max 50 MB')}</div>
                 </div>
               )}
               <input
@@ -175,18 +170,18 @@ export default function MaterialUpload({ embedded = false }) {
             </label>
 
             <div>
-              <label style={{ display: 'block', fontSize: '0.85rem', color: 'var(--color-text-muted)', marginBottom: 6 }}>Title *</label>
-              <input style={inputStyle} value={title} onChange={e => setTitle(e.target.value)} placeholder="e.g. Grade 3 Fractions Worksheet" required />
+              <label style={{ display: 'block', fontSize: '0.85rem', color: 'var(--color-text-muted)', marginBottom: 6 }}>{t('Title *')}</label>
+              <input style={inputStyle} value={title} onChange={e => setTitle(e.target.value)} placeholder={t('e.g. Grade 3 Fractions Worksheet')} required />
             </div>
 
             <div>
-              <label style={{ display: 'block', fontSize: '0.85rem', color: 'var(--color-text-muted)', marginBottom: 6 }}>Subject *</label>
-              <SubjectComboInput value={subject} onChange={setSubject} required error={error.startsWith('Subject') ? error : ''} />
+              <label style={{ display: 'block', fontSize: '0.85rem', color: 'var(--color-text-muted)', marginBottom: 6 }}>{t('Subject *')}</label>
+              <SubjectComboInput value={subject} onChange={setSubject} required error={error === t(SUBJECT_REQUIRED) ? error : ''} />
             </div>
 
             {error && <p style={{ color: 'var(--color-danger)', margin: 0, fontSize: '0.9rem' }}>{error}</p>}
             {uploadProgress && <p style={{ color: 'var(--color-primary)', margin: 0, fontSize: '0.9rem' }}>{uploadProgress}</p>}
-            {mutation.isSuccess && <p style={{ color: 'var(--color-success)', margin: 0, fontSize: '0.9rem' }}>Uploaded and indexed successfully.</p>}
+            {mutation.isSuccess && <p style={{ color: 'var(--color-success)', margin: 0, fontSize: '0.9rem' }}>{t('Uploaded and indexed successfully.')}</p>}
 
             <button
               type="submit"
@@ -199,7 +194,7 @@ export default function MaterialUpload({ embedded = false }) {
                 alignSelf: 'flex-start',
               }}
             >
-              {mutation.isPending ? 'Uploading…' : 'Upload Material'}
+              {mutation.isPending ? t('Uploading…') : t('Upload Material')}
             </button>
           </form>
         </section>
@@ -207,31 +202,31 @@ export default function MaterialUpload({ embedded = false }) {
         {/* Materials list */}
         <section style={card}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: 16 }}>
-            <h2 style={{ ...sectionHead, marginBottom: 0 }}>Uploaded Materials</h2>
+            <h2 style={{ ...sectionHead, marginBottom: 0 }}>{t('Uploaded Materials')}</h2>
             <input
               value={materialSearch}
               onChange={(e) => setMaterialSearch(e.target.value)}
-              placeholder="Search title or teacher..."
+              placeholder={t('Search title or teacher...')}
               style={{ ...inputStyle, maxWidth: 320, minHeight: 42, fontSize: '0.9rem' }}
             />
           </div>
           {isLoading ? (
             <div style={{ display: 'flex', justifyContent: 'center', padding: 20 }}><Spinner /></div>
           ) : !materials?.length ? (
-            <p style={{ color: 'var(--color-text-hint)' }}>No materials uploaded yet.</p>
+            <p style={{ color: 'var(--color-text-hint)' }}>{t('No materials uploaded yet.')}</p>
           ) : (
             <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.875rem', minWidth: 720 }}>
                 <thead>
                   <tr style={{ borderBottom: '1px solid var(--color-border)' }}>
-                    {['Title', 'Subject', 'Uploaded by', 'Indexed', 'Uploaded'].map(h => (
-                      <th key={h} style={{ padding: '8px 12px', textAlign: 'left', color: 'var(--color-text-muted)', fontWeight: 600 }}>{h}</th>
+                    {[tk('Title'), tk('Subject'), tk('Uploaded by'), tk('Indexed'), tk('Uploaded')].map(h => (
+                      <th key={h} style={{ padding: '8px 12px', textAlign: 'left', color: 'var(--color-text-muted)', fontWeight: 600 }}>{t(h)}</th>
                     ))}
                   </tr>
                 </thead>
                 <tbody>
                   {filteredMaterials.length === 0 ? (
-                    <tr><td colSpan={5} style={{ padding: '18px 12px', textAlign: 'center', color: 'var(--color-text-muted)' }}>No materials match your search.</td></tr>
+                    <tr><td colSpan={5} style={{ padding: '18px 12px', textAlign: 'center', color: 'var(--color-text-muted)' }}>{t('No materials match your search.')}</td></tr>
                   ) : filteredMaterials.map((m, i) => (
                     <tr key={m.id} style={{ borderBottom: i < filteredMaterials.length - 1 ? '1px solid var(--color-border)' : 'none' }}>
                       <td style={{ padding: '10px 12px', fontWeight: 600 }}>{m.title}</td>
@@ -243,7 +238,7 @@ export default function MaterialUpload({ embedded = false }) {
                           background: m.faiss_indexed ? '#14532d' : 'var(--color-surface-2)',
                           color: m.faiss_indexed ? '#4ade80' : 'var(--color-text-muted)',
                         }}>
-                          {m.faiss_indexed ? 'Yes' : 'No'}
+                          {m.faiss_indexed ? t('Yes') : t('No')}
                         </span>
                       </td>
                       <td style={{ padding: '10px 12px', color: 'var(--color-text-muted)' }}>{relativeTime(m.created_at)}</td>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { t } from '../i18n'
 
 export default function OfflineScreen({ onRecover }) {
   const [dots, setDots] = useState(0)
@@ -51,10 +52,10 @@ export default function OfflineScreen({ onRecover }) {
             marginBottom: 8,
           }}
         >
-          Not connected to the OptiLearn network
+          {t('Not connected to the OptiLearn network')}
         </div>
         <div style={{ fontSize: 15, color: 'var(--text-muted, #64748b)', lineHeight: 1.6, maxWidth: 360 }}>
-          Connect to the OptiLearn Wi-Fi and the app will resume automatically.
+          {t('Connect to the OptiLearn Wi-Fi and the app will resume automatically.')}
         </div>
       </div>
 
@@ -68,7 +69,7 @@ export default function OfflineScreen({ onRecover }) {
           }}
         />
         <span style={{ fontSize: 13, color: 'var(--text-muted, #64748b)' }}>
-          {`Retrying${'.'.repeat(dots)}`}
+          {t('Retrying') + '.'.repeat(dots)}
         </span>
       </div>
     </div>

@@ -9,6 +9,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, GameController, HourglassHigh, RocketLaunch, WarningCircle } from '@phosphor-icons/react'
 import { joinLiveGame } from '../../api/client'
 import { useAuth } from '../../context/AuthContext'
+import { t } from '../../i18n'
 
 const COLORS = ['#4c8ff5', '#2f9fe8', '#43b89c', '#58b86f']
 
@@ -44,9 +45,9 @@ export default function LiveQuizJoin() {
           padding: '32px 28px',
           boxShadow: 'var(--shadow)',
         }}>
-          <h2 style={{ margin: '0 0 16px', fontSize: '1.5rem', fontWeight: 700 }}>Login Required</h2>
+          <h2 style={{ margin: '0 0 16px', fontSize: '1.5rem', fontWeight: 700 }}>{t('Login Required')}</h2>
           <p style={{ margin: '0 0 24px', color: 'var(--text-muted)' }}>
-            Please log in as a student to join this live quiz.
+            {t('Please log in as a student to join this live quiz.')}
           </p>
           <button
             onClick={() => navigate(`/join?redirect=/live-quiz/join/${gameId}`)}
@@ -61,7 +62,7 @@ export default function LiveQuizJoin() {
               fontSize: '1rem',
             }}
           >
-            Go to Login
+            {t('Go to Login')}
           </button>
         </div>
       </div>
@@ -71,8 +72,8 @@ export default function LiveQuizJoin() {
   async function handleJoin(e) {
     e.preventDefault()
     const name = nickname.trim()
-    if (!name) return setError('Please enter a nickname.')
-    if (name.length > 32) return setError('Nickname too long (max 32 characters).')
+    if (!name) return setError(t('Please enter a nickname.'))
+    if (name.length > 32) return setError(t('Nickname too long (max 32 characters).'))
     setError('')
     setLoading(true)
     try {
@@ -81,7 +82,7 @@ export default function LiveQuizJoin() {
       sessionStorage.setItem(`lq_participant_${gameId}`, JSON.stringify(result))
       navigate(`/live-quiz/play/${gameId}`)
     } catch (err) {
-      setError(err.message || 'Could not join. Is the game still in the lobby?')
+      setError(err.message || t('Could not join. Is the game still in the lobby?'))
       setLoading(false)
     }
   }
@@ -112,7 +113,7 @@ export default function LiveQuizJoin() {
         }}
       >
         <ArrowLeft size={15} weight="bold" />
-        Back
+        {t('Back')}
       </button>
 
       <div style={{
@@ -142,14 +143,14 @@ export default function LiveQuizJoin() {
             color: 'var(--text)',
             letterSpacing: '-0.03em',
           }}>
-            Live Quiz
+            {t('Live Quiz')}
           </h1>
           <p style={{
             margin: 0,
             color: 'var(--text-muted)',
             fontSize: '0.95rem',
           }}>
-            Enter your nickname to join the game
+            {t('Enter your nickname to join the game')}
           </p>
         </div>
 
@@ -167,14 +168,14 @@ export default function LiveQuizJoin() {
         >
           <div style={{ display: 'grid', gap: 8, textAlign: 'left' }}>
             <label style={{ color: 'var(--text-muted)', fontWeight: 600, fontSize: '0.88rem' }}>
-              Your Nickname
+              {t('Your Nickname')}
             </label>
             <input
               autoFocus
               id="nickname-input"
               type="text"
               maxLength={32}
-              placeholder="e.g. StarLearner42"
+              placeholder={t('e.g. StarLearner42')}
               value={nickname}
               onChange={(e) => setNickname(e.target.value)}
                 style={{
@@ -235,7 +236,7 @@ export default function LiveQuizJoin() {
               gap: 8,
             }}
           >
-            {loading ? <><HourglassHigh size={18} weight="bold" /><span>Joining…</span></> : <><RocketLaunch size={18} weight="bold" /><span>Join Game</span></>}
+            {loading ? <><HourglassHigh size={18} weight="bold" /><span>{t('Joining…')}</span></> : <><RocketLaunch size={18} weight="bold" /><span>{t('Join Game')}</span></>}
           </button>
         </form>
 
@@ -244,7 +245,7 @@ export default function LiveQuizJoin() {
           color: 'var(--text-muted)',
           fontSize: '0.8rem',
         }}>
-          Powered by OptiLearn
+          {t('Powered by OptiLearn')}
         </p>
       </div>
     </div>

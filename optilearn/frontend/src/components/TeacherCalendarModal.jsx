@@ -4,9 +4,7 @@ import { CalendarDots, Clock, Pencil, Trash, X, Plus } from '@phosphor-icons/rea
 import { getTeacherSchedule, createScheduledClass, updateScheduledClass, deleteScheduledClass, getSubjects } from '../api/client'
 import Spinner from './Spinner'
 import { showConfirm } from './AppDialog'
-
-const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+import { monthName, t, weekdayShort } from '../i18n'
 
 function getCalendarDays(year, month) {
   const firstDay = new Date(year, month, 1)
@@ -75,9 +73,9 @@ export default function TeacherCalendarModal({ onClose }) {
 
   function submitForm(e) {
     e.preventDefault()
-    if (!form.title.trim()) { setFormError('Title is required.'); return }
-    if (!form.start_datetime) { setFormError('Start date/time is required.'); return }
-    if (!form.end_datetime) { setFormError('End date/time is required.'); return }
+    if (!form.title.trim()) { setFormError(t('Title is required.')); return }
+    if (!form.start_datetime) { setFormError(t('Start date/time is required.')); return }
+    if (!form.end_datetime) { setFormError(t('End date/time is required.')); return }
     setFormError('')
     const body = { ...form, subject: form.subject || null, description: form.description || null }
     if (editingId) updateMut.mutate({ id: editingId, body })
@@ -106,7 +104,7 @@ export default function TeacherCalendarModal({ onClose }) {
         {/* Header */}
         <div style={{ padding: '14px 20px', borderBottom: '1px solid var(--color-border)', display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0, background: 'var(--color-surface)' }}>
           <CalendarDots size={20} weight="duotone" color="#2a8dbf" />
-          <span style={{ fontWeight: 700, flex: 1, fontSize: '1rem' }}>Class Schedule</span>
+          <span style={{ fontWeight: 700, flex: 1, fontSize: '1rem' }}>{t('Class Schedule')}</span>
 
           <div style={{ display: 'flex', gap: 6 }}>
             {/* Month/Week toggle */}
@@ -118,7 +116,7 @@ export default function TeacherCalendarModal({ onClose }) {
               ))}
             </div>
             <button onClick={() => openCreate(null)} style={{ padding: '6px 12px', background: '#2a8dbf', color: '#fff', border: 'none', borderRadius: 8, cursor: 'pointer', fontWeight: 600, fontSize: '0.85rem', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              <Plus size={14} /> Schedule
+              <Plus size={14} />{' '}{t('Schedule')}
             </button>
             <button onClick={onClose} style={{ border: 'none', background: 'none', cursor: 'pointer', color: 'var(--color-text-muted)', display: 'flex', alignItems: 'center', padding: 6 }}>
               <X size={18} />
@@ -132,14 +130,14 @@ export default function TeacherCalendarModal({ onClose }) {
             {/* Nav */}
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
               <button onClick={() => setCurrent(c => { const m = c.month===0?11:c.month-1; return { year: c.month===0?c.year-1:c.year, month: m } })} style={{ background: 'none', border: '1px solid var(--color-border)', borderRadius: 6, padding: '4px 10px', cursor: 'pointer', fontSize: '0.9rem', color: 'var(--color-text-muted)' }}>←</button>
-              <span style={{ fontWeight: 700, flex: 1, textAlign: 'center' }}>{MONTH_NAMES[current.month]} {current.year}</span>
+              <span style={{ fontWeight: 700, flex: 1, textAlign: 'center' }}>{monthName(current.month)} {current.year}</span>
               <button onClick={() => setCurrent(c => { const m = c.month===11?0:c.month+1; return { year: c.month===11?c.year+1:c.year, month: m } })} style={{ background: 'none', border: '1px solid var(--color-border)', borderRadius: 6, padding: '4px 10px', cursor: 'pointer', fontSize: '0.9rem', color: 'var(--color-text-muted)' }}>→</button>
             </div>
 
             {isLoading ? <div style={{ display: 'flex', justifyContent: 'center', padding: 32 }}><Spinner /></div> : view === 'month' ? (
               <>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7,1fr)', gap: 1, marginBottom: 4 }}>
-                  {DAY_NAMES.map(d => <div key={d} style={{ textAlign: 'center', fontSize: '0.72rem', fontWeight: 600, color: 'var(--color-text-muted)', padding: '3px 0' }}>{d}</div>)}
+                  {[0, 1, 2, 3, 4, 5, 6].map(d => <div key={d} style={{ textAlign: 'center', fontSize: '0.72rem', fontWeight: 600, color: 'var(--color-text-muted)', padding: '3px 0' }}>{weekdayShort(d)}</div>)}
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7,1fr)', gap: 1 }}>
                   {calDays.map((day, i) => {
@@ -157,7 +155,7 @@ export default function TeacherCalendarModal({ onClose }) {
                             {ev.title}
                           </div>
                         ))}
-                        {dayEvs.length > 2 && <div style={{ fontSize: '0.62rem', color: 'var(--color-text-muted)' }}>+{dayEvs.length - 2} more</div>}
+                        {dayEvs.length > 2 && <div style={{ fontSize: '0.62rem', color: 'var(--color-text-muted)' }}>{t('+{count} more', { count: dayEvs.length - 2 })}</div>}
                       </div>
                     )
                   })}
@@ -172,7 +170,7 @@ export default function TeacherCalendarModal({ onClose }) {
                   return (
                     <div key={i} style={{ border: `1px solid ${isToday ? '#2a8dbf' : 'var(--color-border)'}`, borderRadius: 8, overflow: 'hidden', minHeight: 160 }}>
                       <div onClick={() => openCreate(day)} style={{ padding: '6px 8px', background: isToday ? '#2a8dbf' : 'var(--color-surface-2)', cursor: 'pointer', textAlign: 'center' }}>
-                        <div style={{ fontSize: '0.7rem', color: isToday ? 'rgba(255,255,255,0.8)' : 'var(--color-text-muted)' }}>{DAY_NAMES[day.getDay()]}</div>
+                        <div style={{ fontSize: '0.7rem', color: isToday ? 'rgba(255,255,255,0.8)' : 'var(--color-text-muted)' }}>{weekdayShort(day.getDay())}</div>
                         <div style={{ fontSize: '1rem', fontWeight: 700, color: isToday ? '#fff' : 'var(--color-text)' }}>{day.getDate()}</div>
                       </div>
                       <div style={{ padding: 4 }}>
@@ -183,7 +181,7 @@ export default function TeacherCalendarModal({ onClose }) {
                           </div>
                         ))}
                         {dayEvs.length === 0 && (
-                          <div onClick={() => openCreate(day)} style={{ fontSize: '0.7rem', color: 'var(--color-text-hint)', padding: '6px 4px', cursor: 'pointer', textAlign: 'center' }}>+ Add</div>
+                          <div onClick={() => openCreate(day)} style={{ fontSize: '0.7rem', color: 'var(--color-text-hint)', padding: '6px 4px', cursor: 'pointer', textAlign: 'center' }}>{t('+ Add')}</div>
                         )}
                       </div>
                     </div>
@@ -198,31 +196,31 @@ export default function TeacherCalendarModal({ onClose }) {
             <div style={{ width: 280, borderLeft: '1px solid var(--color-border)', padding: 16, overflowY: 'auto', flexShrink: 0, background: 'var(--color-surface)' }}>
               {showForm ? (
                 <form onSubmit={submitForm}>
-                  <div style={{ fontWeight: 700, marginBottom: 14, fontSize: '0.95rem' }}>{editingId ? 'Edit class' : 'Schedule class'}</div>
+                  <div style={{ fontWeight: 700, marginBottom: 14, fontSize: '0.95rem' }}>{editingId ? t('Edit class') : t('Schedule class')}</div>
 
-                  <label style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)', display: 'block', marginBottom: 3 }}>Title *</label>
-                  <input value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} placeholder="e.g. Math – Fractions" style={fieldStyle} required />
+                  <label style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)', display: 'block', marginBottom: 3 }}>{t('Title *')}</label>
+                  <input value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} placeholder={t('e.g. Math – Fractions')} style={fieldStyle} required />
 
-                  <label style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)', display: 'block', marginBottom: 3, marginTop: 10 }}>Subject</label>
+                  <label style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)', display: 'block', marginBottom: 3, marginTop: 10 }}>{t('Subject')}</label>
                   <select value={form.subject} onChange={e => setForm(f => ({ ...f, subject: e.target.value }))} style={fieldStyle}>
-                    <option value="">— select —</option>
+                    <option value="">{t('— select —')}</option>
                     {subjects.map(s => <option key={s} value={s}>{s}</option>)}
                   </select>
 
-                  <label style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)', display: 'block', marginBottom: 3, marginTop: 10 }}>Description</label>
-                  <textarea value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} rows={2} placeholder="Optional notes for students" style={{ ...fieldStyle, resize: 'vertical' }} />
+                  <label style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)', display: 'block', marginBottom: 3, marginTop: 10 }}>{t('Description')}</label>
+                  <textarea value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} rows={2} placeholder={t('Optional notes for students')} style={{ ...fieldStyle, resize: 'vertical' }} />
 
-                  <label style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)', display: 'block', marginBottom: 3, marginTop: 10 }}>Start *</label>
+                  <label style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)', display: 'block', marginBottom: 3, marginTop: 10 }}>{t('Start *')}</label>
                   <input type="datetime-local" value={form.start_datetime} onChange={e => setForm(f => ({ ...f, start_datetime: e.target.value }))} style={fieldStyle} required />
 
-                  <label style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)', display: 'block', marginBottom: 3, marginTop: 10 }}>End *</label>
+                  <label style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)', display: 'block', marginBottom: 3, marginTop: 10 }}>{t('End *')}</label>
                   <input type="datetime-local" value={form.end_datetime} onChange={e => setForm(f => ({ ...f, end_datetime: e.target.value }))} style={fieldStyle} required />
 
                   {formError && <div style={{ color: '#FF9800', fontSize: '0.8rem', marginTop: 8 }}>{formError}</div>}
 
                   <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
                     <button type="submit" disabled={isPending} style={{ flex: 1, padding: '9px', background: '#2a8dbf', color: '#fff', border: 'none', borderRadius: 8, fontWeight: 600, cursor: isPending ? 'default' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
-                      {isPending ? <Spinner size={16} color="#fff" /> : editingId ? 'Save changes' : 'Create'}
+                      {isPending ? <Spinner size={16} color="#fff" /> : editingId ? t('Save changes') : t('Create')}
                     </button>
                     <button type="button" onClick={resetForm} style={{ padding: '9px 14px', background: 'none', border: '1px solid var(--color-border)', borderRadius: 8, cursor: 'pointer', color: 'var(--color-text-muted)' }}>
                       <X size={14} />
@@ -244,10 +242,10 @@ export default function TeacherCalendarModal({ onClose }) {
                   </div>
                   <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
                     <button onClick={() => openEdit(viewingEvent)} style={{ flex: 1, padding: '8px', background: 'var(--color-surface-2)', border: '1px solid var(--color-border)', borderRadius: 8, cursor: 'pointer', fontWeight: 600, fontSize: '0.85rem', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6, color: 'var(--color-text)' }}>
-                      <Pencil size={14} /> Edit
+                      <Pencil size={14} />{' '}{t('Edit')}
                     </button>
-                    <button onClick={async () => { if (await showConfirm('Delete this class?', { confirmLabel: 'Delete', danger: true })) deleteMut.mutate(viewingEvent.id) }} style={{ padding: '8px 12px', background: '#FFF3E0', border: '1px solid #FFB74D', borderRadius: 8, cursor: 'pointer', color: '#FF9800', display: 'flex', alignItems: 'center', gap: 4, fontSize: '0.85rem', fontWeight: 600 }}>
-                      <Trash size={14} /> Delete
+                    <button onClick={async () => { if (await showConfirm(t('Delete this class?'), { confirmLabel: t('Delete'), danger: true })) deleteMut.mutate(viewingEvent.id) }} style={{ padding: '8px 12px', background: '#FFF3E0', border: '1px solid #FFB74D', borderRadius: 8, cursor: 'pointer', color: '#FF9800', display: 'flex', alignItems: 'center', gap: 4, fontSize: '0.85rem', fontWeight: 600 }}>
+                      <Trash size={14} />{' '}{t('Delete')}
                     </button>
                   </div>
                 </div>

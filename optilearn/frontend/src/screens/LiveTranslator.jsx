@@ -14,6 +14,7 @@ import FormattedText, { normalizeOutputText } from '../components/FormattedText'
 import Spinner from '../components/Spinner'
 import { saveBlobAsPdf } from '../api/client'
 import LanguageSelect from '../components/LanguageSelect'
+import { formatDate, languageName, t, tj } from '../i18n'
 
 const C = {
   primary: 'var(--accent)',
@@ -242,7 +243,7 @@ export default function LiveTranslator() {
   const [pdfToast, setPdfToast] = useState(null)
   const [micError, setMicError] = useState(null)
   const [translatorPreparing, setTranslatorPreparing] = useState(false)
-  const [translatorStatusText, setTranslatorStatusText] = useState('Preparing live translation')
+  const [translatorStatusText, setTranslatorStatusText] = useState(() => t('Preparing live translation'))
   const [translationProgress, setTranslationProgress] = useState(0)
   const [translationStatusText, setTranslationStatusText] = useState('')
   const [originalTranscriptText, setOriginalTranscriptText] = useState('')
@@ -392,7 +393,7 @@ export default function LiveTranslator() {
     const done = stopTranslationDoneRef.current
     const progress = Math.round((done / total) * 100)
     setTranslationProgress(progress)
-    setTranslationStatusText(`Translating ${done} of ${total} remaining sections`)
+    setTranslationStatusText(t('Translating {done} of {total} remaining sections', { done, total }))
   }
 
   async function processTranslationQueue() {
@@ -564,7 +565,7 @@ export default function LiveTranslator() {
       setLiveNotes('')
       startLiveStream(sessionId, joinLang)
     } catch (err) {
-      setMicError('Could not join the live class. Please continue in a moment.')
+      setMicError(t('Could not join the live class. Please continue in a moment.'))
     }
     setJoiningId(null)
   }
@@ -578,7 +579,7 @@ export default function LiveTranslator() {
         const url = `/api/live-class/${sid}/stream?student_id=${encodeURIComponent(studentId)}&target_language=${encodeURIComponent(lang)}`
         const res = await fetch(url, { signal: ctrl.signal })
         if (!res.ok) {
-          setLiveError('Could not connect to the live class stream. Please try rejoining.')
+          setLiveError(t('Could not connect to the live class stream. Please try rejoining.'))
           return
         }
         const reader = res.body.getReader()
@@ -624,7 +625,7 @@ export default function LiveTranslator() {
           }
         }
       } catch (err) {
-        if (err?.name !== 'AbortError') setLiveError('Connection to live class was lost.')
+        if (err?.name !== 'AbortError') setLiveError(t('Connection to live class was lost.'))
       }
     })()
   }
@@ -798,7 +799,7 @@ export default function LiveTranslator() {
         }),
       })
       if (!r.ok) {
-        let msg = 'The PDF could not be downloaded. Please continue in a moment.'
+        let msg = t('The PDF could not be downloaded. Please continue in a moment.')
         try { const b = await r.json(); msg = b.detail || b.message || msg } catch (_) {}
         setLivePdfToast({ ok: false, msg })
         setTimeout(() => setLivePdfToast(null), 5000)
@@ -809,10 +810,10 @@ export default function LiveTranslator() {
       const match = disp.match(/filename="?([^";]+)"?/)
       const filename = match?.[1]?.trim() || `optilearn_live_${exportType}.pdf`
       const result = await saveBlobAsPdf(blob, filename)
-      setLivePdfToast({ ok: true, msg: result?.path ? 'Saved to Downloads' : 'PDF saved' })
+      setLivePdfToast({ ok: true, msg: result?.path ? t('Saved to Downloads') : t('PDF saved') })
       setTimeout(() => setLivePdfToast(null), 3500)
     } catch (_) {
-      setLivePdfToast({ ok: false, msg: 'Download could not be completed. Please continue in a moment.' })
+      setLivePdfToast({ ok: false, msg: t('Download could not be completed. Please continue in a moment.') })
       setTimeout(() => setLivePdfToast(null), 5000)
     } finally {
       if (exportType === 'notes') setIsDownloadingLiveNotes(false)
@@ -871,7 +872,7 @@ export default function LiveTranslator() {
       setTranscriptText(translated || original)
       setPhase('notes')
     } catch (_) {
-      setMicError('That saved class could not be opened. Please refresh, then continue.')
+      setMicError(t('That saved class could not be opened. Please refresh, then continue.'))
     }
   }
 
@@ -896,7 +897,7 @@ export default function LiveTranslator() {
     if (status?.ready) return true
 
     setTranslatorPreparing(true)
-    setTranslatorStatusText('Preparing live translation')
+    setTranslatorStatusText(t('Preparing live translation'))
     await fetch('/api/translate/warmup', { method: 'POST' }).catch(() => {})
 
     const startedAt = Date.now()
@@ -908,18 +909,18 @@ export default function LiveTranslator() {
       }
       if (status?.error && !status.loading) {
         setTranslatorPreparing(false)
-        setMicError('Speech recognition could not load. Check the server logs for details, then restart.')
+        setMicError(t('Speech recognition could not load. Check the server logs for details, then restart.'))
         return false
       } else if (status?.error) {
-        setTranslatorStatusText('Still preparing speech recognition…')
+        setTranslatorStatusText(t('Still preparing speech recognition…'))
       } else if (status?.loading) {
-        setTranslatorStatusText(`Loading ${status.model || 'speech model'}…`)
+        setTranslatorStatusText(t('Loading {model}…', { model: status.model || t('speech model') }))
       }
       await sleep(1000)
     }
 
     setTranslatorPreparing(false)
-    setMicError('Live translation is still preparing. Please continue in a moment.')
+    setMicError(t('Live translation is still preparing. Please continue in a moment.'))
     return false
   }
 
@@ -931,7 +932,7 @@ export default function LiveTranslator() {
     // Students connecting over plain http://IP:8000 must use the HTTPS port instead.
     if (!window.isSecureContext) {
       setMicError(
-        'This feature needs OptiLearn installed to work. If you are in a lesson, remind your teacher to start a live class session and you will be able to join.'
+        t('This feature needs OptiLearn installed to work. If you are in a lesson, remind your teacher to start a live class session and you will be able to join.')
       )
       return
     }
@@ -946,8 +947,8 @@ export default function LiveTranslator() {
     } catch (err) {
       if (micStream) micStream.getTracks().forEach(t => t.stop())
       const msg = err?.name === 'NotFoundError'
-        ? 'No microphone was found on this device. Please connect a microphone, then continue.'
-        : 'Microphone access was blocked. Please allow microphone access in your browser settings, then continue.'
+        ? t('No microphone was found on this device. Please connect a microphone, then continue.')
+        : t('Microphone access was blocked. Please allow microphone access in your browser settings, then continue.')
       setMicError(msg)
       return
     }
@@ -1110,7 +1111,7 @@ export default function LiveTranslator() {
         window.dispatchEvent(new CustomEvent('optilearn:model-switch', {
           detail: {
             type: 'model_switch',
-            message: 'Connection interrupted. Switching to local model.',
+            message: t('Connection interrupted. Switching to local model.'),
             color: '#EF9F27',
           },
         }))
@@ -1137,7 +1138,7 @@ export default function LiveTranslator() {
     finalizingRef.current = true
     setIsFinalizing(true)
     setTranslationProgress(0)
-    setTranslationStatusText('Stopping microphone and finishing transcription')
+    setTranslationStatusText(t('Stopping microphone and finishing transcription'))
 
     const recorder = recorderRef.current
     if (recorder && recorder.state !== 'inactive') {
@@ -1160,13 +1161,13 @@ export default function LiveTranslator() {
     stopTranslationDoneRef.current = 0
     stopTranslationTotalRef.current = remainingTranslations
     if (remainingTranslations > 0) {
-      setTranslationStatusText(`Translating 0 of ${remainingTranslations} remaining sections`)
+      setTranslationStatusText(t('Translating {done} of {total} remaining sections', { done: 0, total: remainingTranslations }))
       setTranslationProgress(0)
       await waitForTranslationQueue()
     }
 
     setTranslationProgress(100)
-    setTranslationStatusText('Preparing study notes')
+    setTranslationStatusText(t('Preparing study notes'))
 
     const finalChunks = chunksRef.current.filter(c => c?.original).map(cleanChunkOutput)
     const rawTranscript = rawTranscriptPartsRef.current.join('\n\n')
@@ -1189,7 +1190,7 @@ export default function LiveTranslator() {
       })
       if (!response.ok) throw new Error(`HTTP ${response.status}`)
     } catch (_) {
-      setMicError('Study notes could not start. Please try ending the class again.')
+      setMicError(t('Study notes could not start. Please try ending the class again.'))
       setIsFinalizing(false)
       finalizingRef.current = false
       return
@@ -1223,7 +1224,7 @@ export default function LiveTranslator() {
               setIsFinalizing(false)
               finalizingRef.current = false
             } else if (event.type === 'error') {
-              setMicError(event.message || 'Notes could not be generated.')
+              setMicError(event.message || t('Notes could not be generated.'))
               setIsFinalizing(false)
               finalizingRef.current = false
             }
@@ -1247,7 +1248,7 @@ export default function LiveTranslator() {
         body: JSON.stringify({ session_id: sessionId, export_type: exportType }),
       })
       if (!r.ok) {
-        let message = 'The PDF could not be downloaded. Please continue in a moment.'
+        let message = t('The PDF could not be downloaded. Please continue in a moment.')
         try {
           const body = await r.json()
           message = body.detail || body.message || message
@@ -1261,10 +1262,10 @@ export default function LiveTranslator() {
       const match = disp.match(/filename="?([^";]+)"?/)
       const filename = match?.[1]?.trim() || `optilearn_${exportType}.pdf`
       const result = await saveBlobAsPdf(blob, filename)
-      setPdfToast({ ok: true, msg: result?.path ? 'Saved to Downloads' : 'PDF saved' })
+      setPdfToast({ ok: true, msg: result?.path ? t('Saved to Downloads') : t('PDF saved') })
       setTimeout(() => setPdfToast(null), 4000)
     } catch (_) {
-      setPdfToast({ ok: false, msg: 'The PDF could not be downloaded. Please continue in a moment.' })
+      setPdfToast({ ok: false, msg: t('The PDF could not be downloaded. Please continue in a moment.') })
       setTimeout(() => setPdfToast(null), 5000)
     } finally {
       if (exportType === 'notes') setIsDownloadingNotes(false)
@@ -1272,7 +1273,7 @@ export default function LiveTranslator() {
     }
   }
 
-  const langName = (code) => languages.find(l => l.code === code)?.name || code
+  const langName = (code) => languageName(code, languages.find(l => l.code === code)?.name || code)
   const featureShellStyle = {
     display: 'flex',
     flexDirection: 'column',
@@ -1336,7 +1337,7 @@ export default function LiveTranslator() {
   // ── JOINED TEACHER SESSION VIEW ───────────────────────────────
   if (joinedSession) {
     const statusColor = joinedSession.status === 'active' ? '#16a34a' : joinedSession.status === 'paused' ? '#f59e0b' : '#6b7280'
-    const statusLabel = joinedSession.status === 'active' ? 'Live' : joinedSession.status === 'paused' ? 'Paused' : 'Ended'
+    const statusLabel = joinedSession.status === 'active' ? t('Live') : joinedSession.status === 'paused' ? t('Paused') : t('Ended')
     const isEnded = liveStatus === 'ended' || joinedSession.status === 'ended'
 
     // ── POST-SESSION: two-panel notes + transcript (mirrors personal mode notes phase) ──
@@ -1350,8 +1351,8 @@ export default function LiveTranslator() {
 
           {isCompact && (
             <div style={compactTabsStyle}>
-              <button type="button" onClick={() => setLiveNotesTab('notes')} style={compactTabButtonStyle(liveNotesTab === 'notes')}>Notes</button>
-              <button type="button" onClick={() => setLiveNotesTab('transcript')} style={compactTabButtonStyle(liveNotesTab === 'transcript')}>Transcript</button>
+              <button type="button" onClick={() => setLiveNotesTab('notes')} style={compactTabButtonStyle(liveNotesTab === 'notes')}>{t('Notes')}</button>
+              <button type="button" onClick={() => setLiveNotesTab('transcript')} style={compactTabButtonStyle(liveNotesTab === 'transcript')}>{t('Transcript')}</button>
             </div>
           )}
 
@@ -1361,11 +1362,11 @@ export default function LiveTranslator() {
               <div style={panelStyle}>
                 <div style={{ padding: '10px 14px', borderBottom: `1px solid ${C.border}`, display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
                   <Sparkles size={16} color={C.primary} />
-                  <span style={{ fontSize: 13, fontWeight: 700, color: C.textPrimary, flex: 1 }}>Study Notes</span>
+                  <span style={{ fontSize: 13, fontWeight: 700, color: C.textPrimary, flex: 1 }}>{t('Study Notes')}</span>
                   <button
                     onClick={() => downloadLivePdf('notes')}
                     disabled={!liveNotes || isDownloadingLiveNotes}
-                    title="Download notes as PDF"
+                    title={t('Download notes as PDF')}
                     style={{ background: 'transparent', border: 'none', cursor: liveNotes ? 'pointer' : 'default', color: C.textSecondary, padding: 4, display: 'flex', alignItems: 'center', opacity: liveNotes ? 1 : 0.4 }}
                   >
                     {isDownloadingLiveNotes ? <Spinner size={16} color={C.primary} /> : <Download size={16} />}
@@ -1379,7 +1380,7 @@ export default function LiveTranslator() {
                       <button
                         onClick={() => tts.speak(para, joinLang, `lc-note-para-${i}`)}
                         style={{ position: 'absolute', top: 0, right: 0, background: 'transparent', border: 'none', cursor: 'pointer', color: tts.playingId === `lc-note-para-${i}` ? C.primary : C.textSecondary, padding: 2 }}
-                        title="Read aloud"
+                        title={t('Read aloud')}
                       >
                         {tts.playingId === `lc-note-para-${i}` ? <StopCircle size={14} /> : <Volume2 size={14} />}
                       </button>
@@ -1394,19 +1395,19 @@ export default function LiveTranslator() {
               <div style={{ ...panelStyle, background: C.surfaceAlt }}>
                 <div style={{ padding: '10px 14px', borderBottom: `1px solid ${C.border}`, display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
                   <FileText size={16} color={C.textSecondary} />
-                  <span style={{ fontSize: 13, fontWeight: 700, color: C.textPrimary, flex: 1 }}>Translated Transcript</span>
+                  <span style={{ fontSize: 13, fontWeight: 700, color: C.textPrimary, flex: 1 }}>{t('Translated Transcript')}</span>
                   <button
                     onClick={() => tts.speak(liveTranscriptText, joinLang, 'lc-transcript-full')}
                     disabled={!liveTranscriptText}
                     style={{ background: 'transparent', border: 'none', cursor: liveTranscriptText ? 'pointer' : 'default', color: tts.playingId === 'lc-transcript-full' ? C.primary : C.textSecondary, padding: 4, display: 'flex', alignItems: 'center', opacity: liveTranscriptText ? 1 : 0.4 }}
-                    title="Read aloud"
+                    title={t('Read aloud')}
                   >
                     {tts.playingId === 'lc-transcript-full' ? <StopCircle size={16} /> : <Volume2 size={16} />}
                   </button>
                   <button
                     onClick={() => downloadLivePdf('transcript')}
                     disabled={!liveTranscriptText || isDownloadingLiveTranscript}
-                    title="Download transcript as PDF"
+                    title={t('Download transcript as PDF')}
                     style={{ background: 'transparent', border: 'none', cursor: liveTranscriptText ? 'pointer' : 'default', color: C.textSecondary, padding: 4, display: 'flex', alignItems: 'center', opacity: liveTranscriptText ? 1 : 0.4 }}
                   >
                     {isDownloadingLiveTranscript ? <Spinner size={16} color={C.primary} /> : <Download size={16} />}
@@ -1414,7 +1415,7 @@ export default function LiveTranslator() {
                 </div>
                 <div style={panelScrollStyle}>
                   {liveChunks.length === 0 ? (
-                    <div style={{ color: C.textSecondary, fontSize: 13 }}>No translated transcript available.</div>
+                    <div style={{ color: C.textSecondary, fontSize: 13 }}>{t('No translated transcript available.')}</div>
                   ) : (
                     liveChunks.map((c, i) => (
                       <div key={i} style={{ marginBottom: 14, paddingBottom: 14, borderBottom: `1px solid ${C.border}` }}>
@@ -1427,7 +1428,7 @@ export default function LiveTranslator() {
                   {liveSourceChunks.length > 0 && (
                     <div style={{ marginTop: 16, borderTop: `1px solid ${C.border}`, paddingTop: 12 }}>
                       <div style={{ fontSize: 12, fontWeight: 700, color: C.textSecondary, marginBottom: 8 }}>
-                        Original ({joinedSession.source_language || 'teacher'})
+                        {t('Original ({language})', { language: joinedSession.source_language ? langName(joinedSession.source_language) : t('teacher') })}
                       </div>
                       {liveSourceChunks.map((c, i) => (
                         <div key={i} style={{ fontSize: 13, lineHeight: 1.6, color: C.textSecondary, marginBottom: 6, paddingBottom: 6, borderBottom: i < liveSourceChunks.length - 1 ? `1px solid ${C.border}` : 'none', opacity: 0.75 }}>
@@ -1444,13 +1445,13 @@ export default function LiveTranslator() {
           {/* Bottom bar */}
           <div style={{ minHeight: 56, background: C.surface, borderTop: `1px solid ${C.border}`, display: 'flex', alignItems: 'center', padding: isCompact ? '10px' : '0 20px', gap: isCompact ? 10 : 16, flexShrink: 0, flexWrap: 'wrap' }}>
             <CheckCircle2 size={18} color={C.green} />
-            <span style={{ fontSize: 13, color: C.green, fontWeight: 600 }}>Session saved</span>
+            <span style={{ fontSize: 13, color: C.green, fontWeight: 600 }}>{t('Session saved')}</span>
             <div style={{ flex: 1 }} />
             <button
               onClick={leaveLiveSession}
               style={{ fontSize: 13, color: C.primary, background: 'none', border: 'none', cursor: 'pointer', fontWeight: 600, minHeight: 38, width: isCompact ? '100%' : 'auto', textAlign: isCompact ? 'center' : 'left' }}
             >
-              ← Back to classes
+              {t('← Back to classes')}
             </button>
           </div>
 
@@ -1472,14 +1473,14 @@ export default function LiveTranslator() {
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16, flexWrap: 'wrap' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, flex: 1 }}>
             <span style={{ width: 10, height: 10, borderRadius: '50%', background: statusColor, flexShrink: 0 }} />
-            <span style={{ fontWeight: 700, fontSize: '1rem', color: C.textPrimary }}>{joinedSession.title || 'Live Class'}</span>
+            <span style={{ fontWeight: 700, fontSize: '1rem', color: C.textPrimary }}>{joinedSession.title || t('Live Class')}</span>
             <span style={{ fontSize: '0.78rem', color: statusColor, background: `${statusColor}20`, borderRadius: 6, padding: '2px 8px', fontWeight: 700 }}>{statusLabel}</span>
           </div>
           {joinedSession.teacher_display_name && (
             <span style={{ fontSize: '0.82rem', color: C.textSecondary }}>{joinedSession.teacher_display_name}</span>
           )}
           <button onClick={leaveLiveSession} style={{ minHeight: 36, padding: '6px 14px', border: '1px solid var(--border,#ddd)', borderRadius: 8, background: 'transparent', color: C.textSecondary, fontWeight: 600, cursor: 'pointer', fontSize: '0.85rem' }}>
-            Leave
+            {t('Leave')}
           </button>
         </div>
 
@@ -1492,7 +1493,7 @@ export default function LiveTranslator() {
 
         {/* Language selector */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16, flexWrap: 'wrap' }}>
-          <span style={{ fontSize: '0.85rem', color: C.textSecondary, fontWeight: 600 }}>Translate to:</span>
+          <span style={{ fontSize: '0.85rem', color: C.textSecondary, fontWeight: 600 }}>{t('Translate to:')}</span>
           <LanguageSelect languages={languages} value={joinLang} onChange={e => changeLiveLanguage(e.target.value)}
             style={{ border: `1px solid ${C.border}`, borderRadius: 8, padding: '7px 12px', background: C.surface, color: C.textPrimary, fontSize: '0.9rem', minHeight: 36 }} />
         </div>
@@ -1501,7 +1502,7 @@ export default function LiveTranslator() {
         <div style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 14, padding: 16, minHeight: 200, maxHeight: 420, overflowY: 'auto', marginBottom: 16 }}>
           {liveChunks.length === 0 ? (
             <div style={{ color: C.textSecondary, fontSize: '0.9rem', textAlign: 'center', paddingTop: 48 }}>
-              {joinedSession.status === 'paused' ? 'Class is paused…' : 'Waiting for the teacher to speak…'}
+              {joinedSession.status === 'paused' ? t('Class is paused…') : t('Waiting for the teacher to speak…')}
             </div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -1532,7 +1533,7 @@ export default function LiveTranslator() {
             <Spinner size={54} color={C.primary} />
           </div>
           <div style={{ fontSize: 20, fontWeight: 700, color: C.textPrimary, marginBottom: 8 }}>
-            Preparing live translation
+            {t('Preparing live translation')}
           </div>
           <div style={{ fontSize: 14, lineHeight: 1.6, color: C.textSecondary }}>
             {translatorStatusText}
@@ -1557,13 +1558,13 @@ export default function LiveTranslator() {
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
                       <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#16a34a', flexShrink: 0 }} />
                       <span style={{ fontWeight: 700, fontSize: '0.97rem', color: C.textPrimary }}>{session.title}</span>
-                      <span style={{ fontSize: '0.75rem', color: '#16a34a', fontWeight: 700 }}>LIVE</span>
+                      <span style={{ fontSize: '0.75rem', color: '#16a34a', fontWeight: 700 }}>{t('LIVE')}</span>
                     </div>
                     {session.teacher_display_name && (
-                      <div style={{ fontSize: '0.83rem', color: C.textSecondary, marginBottom: 6 }}>Teacher: {session.teacher_display_name}</div>
+                      <div style={{ fontSize: '0.83rem', color: C.textSecondary, marginBottom: 6 }}>{t('Teacher: {teacher_display_name}', { teacher_display_name: session.teacher_display_name })}</div>
                     )}
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                      <span style={{ fontSize: '0.8rem', color: C.textSecondary }}>Translate to:</span>
+                      <span style={{ fontSize: '0.8rem', color: C.textSecondary }}>{t('Translate to:')}</span>
                       <LanguageSelect languages={languages} value={joinLang} onChange={e => setJoinLang(e.target.value)}
                         style={{ border: `1px solid ${C.border}`, borderRadius: 6, padding: '4px 8px', background: C.surface, color: C.textPrimary, fontSize: '0.85rem' }} />
                     </div>
@@ -1574,7 +1575,7 @@ export default function LiveTranslator() {
                     style={{ minHeight: 40, padding: '8px 18px', border: 'none', borderRadius: 10, background: C.primary, color: '#fff', fontWeight: 700, cursor: 'pointer', fontSize: '0.9rem', flexShrink: 0, opacity: joiningId === session.id ? 0.7 : 1, display: 'flex', alignItems: 'center', gap: 6 }}
                   >
                     {joiningId === session.id ? <Spinner size={14} color="#fff" /> : null}
-                    Join
+                    {t('Join')}
                   </button>
                 </div>
               </div>
@@ -1598,11 +1599,10 @@ export default function LiveTranslator() {
             <Mic size={80} color={C.primary} />
           </div>
           <div style={{ fontSize: 20, fontWeight: 700, color: C.textPrimary, marginBottom: 8 }}>
-            Tap to start translating your class
+            {t('Tap to start translating your class')}
           </div>
           <div style={{ fontSize: 14, color: C.textSecondary, marginBottom: 20 }}>
-            Your teacher's words will appear in{' '}
-            <strong>{langName(targetLanguage)}</strong>
+            {tj("Your teacher's words will appear in {language}", { language: <strong>{langName(targetLanguage)}</strong> })}
           </div>
 
           {micError && (
@@ -1618,7 +1618,7 @@ export default function LiveTranslator() {
           <div style={{ display: 'inline-flex', flexDirection: 'column', gap: 12, textAlign: 'left' }}>
             <div>
               <label style={{ fontSize: 12, color: C.textSecondary, display: 'block', marginBottom: 4 }}>
-                Lesson language (teacher is speaking in):
+                {t('Lesson language (teacher is speaking in):')}
               </label>
               <LanguageSelect
                 languages={languages}
@@ -1633,7 +1633,7 @@ export default function LiveTranslator() {
             </div>
             <div>
               <label style={{ fontSize: 12, color: C.textSecondary, display: 'block', marginBottom: 4 }}>
-                Translate to:
+                {t('Translate to:')}
               </label>
               <LanguageSelect
                 languages={languages}
@@ -1653,10 +1653,10 @@ export default function LiveTranslator() {
         {(loadingPast || pastSessions.length > 0) && (
           <div>
             <div style={{ fontSize: 15, fontWeight: 700, color: C.textPrimary, marginBottom: 12 }}>
-              Past Classes
+              {t('Past Classes')}
             </div>
             {loadingPast ? (
-              <div style={{ color: C.textSecondary, fontSize: 13 }}>Loading…</div>
+              <div style={{ color: C.textSecondary, fontSize: 13 }}>{t('Loading…')}</div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 {pastSessions.map(s => (
@@ -1670,7 +1670,7 @@ export default function LiveTranslator() {
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ fontSize: 12, color: C.textSecondary, marginBottom: 4 }}>
-                          {s.created_at ? new Date(s.created_at).toLocaleString() : 'Past class'}
+                          {s.created_at ? formatDate(s.created_at, { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : t('Past class')}
                           {s.notes_language ? ` · ${langName(s.notes_language)}` : ''}
                         </div>
                         {s.notes_preview && (
@@ -1687,7 +1687,7 @@ export default function LiveTranslator() {
                           fontWeight: 600, cursor: 'pointer', flexShrink: 0,
                         }}
                       >
-                        View Notes
+                        {t('View Notes')}
                       </button>
                     </div>
                   </div>
@@ -1701,10 +1701,10 @@ export default function LiveTranslator() {
         {(loadingPastLive || pastLiveSessions.length > 0) && (
           <div style={{ marginTop: 24 }}>
             <div style={{ fontSize: 15, fontWeight: 700, color: C.textPrimary, marginBottom: 12 }}>
-              Past Live Classes
+              {t('Past Live Classes')}
             </div>
             {loadingPastLive ? (
-              <div style={{ color: C.textSecondary, fontSize: 13 }}>Loading…</div>
+              <div style={{ color: C.textSecondary, fontSize: 13 }}>{t('Loading…')}</div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 {pastLiveSessions.map((s, i) => (
@@ -1712,13 +1712,13 @@ export default function LiveTranslator() {
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ fontWeight: 600, fontSize: 13, color: C.textPrimary, marginBottom: 2 }}>
-                          {s.title || 'Live Class'}
+                          {s.title || t('Live Class')}
                           {s.subject ? <span style={{ fontWeight: 400, color: C.textSecondary }}> · {s.subject}</span> : null}
                         </div>
                         <div style={{ fontSize: 12, color: C.textSecondary, marginBottom: 4 }}>
-                          {s.joined_at ? new Date(s.joined_at).toLocaleString() : ''}
+                          {s.joined_at ? formatDate(s.joined_at, { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''}
                           {s.target_language ? ` · ${langName(s.target_language)}` : ''}
-                          {s.notes_status === 'ready' ? ' · Notes ready' : s.notes_status === 'pending' ? ' · Notes generating…' : ''}
+                          {s.notes_status === 'ready' ? t(' · Notes ready') : s.notes_status === 'pending' ? t(' · Notes generating…') : ''}
                         </div>
                         {s.notes_preview && (
                           <div style={{ fontSize: 13, color: C.textPrimary, lineHeight: 1.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -1730,7 +1730,7 @@ export default function LiveTranslator() {
                         onClick={() => loadPastLiveSession(s.session_id, s.target_language || 'en')}
                         style={{ padding: '6px 14px', borderRadius: 8, border: `1px solid ${C.primary}`, background: C.primaryLight, color: C.primary, fontSize: 13, fontWeight: 600, cursor: 'pointer', flexShrink: 0 }}
                       >
-                        View Notes
+                        {t('View Notes')}
                       </button>
                     </div>
                   </div>
@@ -1755,10 +1755,10 @@ export default function LiveTranslator() {
         {isCompact && (
           <div style={compactTabsStyle}>
             <button type="button" onClick={() => setRecordingTab('translation')} style={compactTabButtonStyle(recordingTab === 'translation')}>
-              Translation
+              {t('Translation')}
             </button>
             <button type="button" onClick={() => setRecordingTab('original')} style={compactTabButtonStyle(recordingTab === 'original')}>
-              Original
+              {t('Original')}
             </button>
           </div>
         )}
@@ -1773,7 +1773,7 @@ export default function LiveTranslator() {
               display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0,
             }}>
               <Languages size={16} color={C.primary} />
-              <span style={{ fontSize: 13, fontWeight: 700, color: C.textPrimary }}>Translation</span>
+              <span style={{ fontSize: 13, fontWeight: 700, color: C.textPrimary }}>{t('Translation')}</span>
               <span style={{ fontSize: 12, color: C.textSecondary }}>— {langName(targetLanguage)}</span>
             </div>
             <div ref={leftPanelRef} style={panelScrollStyle}>
@@ -1791,7 +1791,7 @@ export default function LiveTranslator() {
                       <FormattedText text={chunk.translated} compact fontSize={15} headingSize={16} color={C.textPrimary} />
                     ) : (
                       <span style={{ color: C.textSecondary }}>
-                        Translating this section...
+                        {t('Translating this section...')}
                       </span>
                     )}
                   </div>
@@ -1808,7 +1808,7 @@ export default function LiveTranslator() {
               display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0,
             }}>
               <Mic size={16} color={C.textSecondary} />
-              <span style={{ fontSize: 13, fontWeight: 700, color: C.textPrimary }}>Original</span>
+              <span style={{ fontSize: 13, fontWeight: 700, color: C.textPrimary }}>{t('Original')}</span>
               <span style={{ fontSize: 12, color: C.textSecondary }}>— {langName(lessonLanguage)}</span>
             </div>
             <div ref={rightPanelRef} style={panelScrollStyle}>
@@ -1839,7 +1839,7 @@ export default function LiveTranslator() {
           }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, marginBottom: 7, minWidth: 0 }}>
               <span style={{ fontSize: 13, fontWeight: 700, color: C.textPrimary, minWidth: 0, lineHeight: 1.35 }}>
-                {translationStatusText || 'Translating class transcript'}
+                {translationStatusText || t('Translating class transcript')}
               </span>
               <span style={{ fontSize: 13, color: C.textSecondary, fontWeight: 600, flexShrink: 0 }}>
                 {translationProgress}%
@@ -1874,15 +1874,15 @@ export default function LiveTranslator() {
               }} />
             )}
             <span style={{ fontSize: 13, color: C.textPrimary, fontWeight: 600 }}>
-              {isFinalizing ? 'Translating' : 'Recording'}
+              {isFinalizing ? t('Translating') : t('Recording')}
             </span>
           </div>
 
           {/* Chunk counter */}
           <div style={{ flex: '1 1 240px', minWidth: 180, textAlign: 'center', fontSize: 13, color: C.textSecondary }}>
             {isFinalizing
-              ? `${translationProgress}% translated`
-              : `${chunks.filter(c => c?.translated).length} of ${chunks.filter(c => c?.original).length} sections translated`}
+              ? t('{percent}% translated', { percent: translationProgress })
+              : t('{done} of {total} sections translated', { done: chunks.filter(c => c?.translated).length, total: chunks.filter(c => c?.original).length })}
           </div>
 
           {/* Finish button */}
@@ -1897,7 +1897,7 @@ export default function LiveTranslator() {
               }}
             >
               <StopCircle size={18} />
-              Finish Class
+              {t('Finish Class')}
             </button>
           )}
         </div>
@@ -1914,7 +1914,7 @@ export default function LiveTranslator() {
           <div style={{ display: 'inline-flex', marginBottom: 16 }}>
             <Spinner size={40} color={C.primary} />
           </div>
-          <div style={{ fontSize: 16, color: C.textSecondary }}>Generating your study notes…</div>
+          <div style={{ fontSize: 16, color: C.textSecondary }}>{t('Generating your study notes…')}</div>
         </div>
       </div>
     )
@@ -1933,10 +1933,10 @@ export default function LiveTranslator() {
         {isCompact && (
           <div style={compactTabsStyle}>
             <button type="button" onClick={() => setNotesTab('notes')} style={compactTabButtonStyle(notesTab === 'notes')}>
-              Notes
+              {t('Notes')}
             </button>
             <button type="button" onClick={() => setNotesTab('transcript')} style={compactTabButtonStyle(notesTab === 'transcript')}>
-              Transcript
+              {t('Transcript')}
             </button>
           </div>
         )}
@@ -1951,11 +1951,11 @@ export default function LiveTranslator() {
               display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0,
             }}>
               <Sparkles size={16} color={C.primary} />
-              <span style={{ fontSize: 13, fontWeight: 700, color: C.textPrimary, flex: 1 }}>Study Notes</span>
+              <span style={{ fontSize: 13, fontWeight: 700, color: C.textPrimary, flex: 1 }}>{t('Study Notes')}</span>
               <button
                 onClick={() => downloadPdf('notes')}
                 disabled={!notesText || isDownloadingNotes}
-                title="Download notes as PDF"
+                title={t('Download notes as PDF')}
                 style={{
                   background: 'transparent', border: 'none', cursor: notesText ? 'pointer' : 'default',
                   color: C.textSecondary, padding: 4, display: 'flex', alignItems: 'center',
@@ -1982,7 +1982,7 @@ export default function LiveTranslator() {
                       color: tts.playingId === `note-para-${i}` ? C.primary : C.textSecondary,
                       padding: 2,
                     }}
-                    title="Read aloud"
+                    title={t('Read aloud')}
                   >
                     {tts.playingId === `note-para-${i}`
                       ? <StopCircle size={14} />
@@ -2000,7 +2000,7 @@ export default function LiveTranslator() {
               display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0,
             }}>
               <FileText size={16} color={C.textSecondary} />
-              <span style={{ fontSize: 13, fontWeight: 700, color: C.textPrimary, flex: 1 }}>Translated Transcript</span>
+              <span style={{ fontSize: 13, fontWeight: 700, color: C.textPrimary, flex: 1 }}>{t('Translated Transcript')}</span>
               <button
                 onClick={() => tts.speak(transcriptText, targetLanguage, 'transcript-full')}
                 disabled={!transcriptText}
@@ -2010,14 +2010,14 @@ export default function LiveTranslator() {
                   color: tts.playingId === 'transcript-full' ? C.primary : C.textSecondary,
                   padding: 4, display: 'flex', alignItems: 'center', opacity: transcriptText ? 1 : 0.4,
                 }}
-                title="Read aloud"
+                title={t('Read aloud')}
               >
                 {tts.playingId === 'transcript-full' ? <StopCircle size={16} /> : <Volume2 size={16} />}
               </button>
               <button
                 onClick={() => downloadPdf('transcript')}
                 disabled={!transcriptText || isDownloadingTranscript}
-                title="Download transcript as PDF"
+                title={t('Download transcript as PDF')}
                 style={{
                   background: 'transparent', border: 'none',
                   cursor: transcriptText ? 'pointer' : 'default',
@@ -2035,7 +2035,7 @@ export default function LiveTranslator() {
               {transcriptText ? (
                 <FormattedText text={transcriptText} fontSize={14} headingSize={16} color={C.textSecondary} />
               ) : (
-                <div style={{ color: C.textSecondary, fontSize: 13 }}>No translated transcript available.</div>
+                <div style={{ color: C.textSecondary, fontSize: 13 }}>{t('No translated transcript available.')}</div>
               )}
             </div>
           </div>}
@@ -2048,7 +2048,7 @@ export default function LiveTranslator() {
           flexShrink: 0, flexWrap: 'wrap',
         }}>
           <CheckCircle2 size={18} color={C.green} />
-          <span style={{ fontSize: 13, color: C.green, fontWeight: 600 }}>Session saved</span>
+          <span style={{ fontSize: 13, color: C.green, fontWeight: 600 }}>{t('Session saved')}</span>
           <div style={{ flex: 1 }} />
           <button
             onClick={() => {
@@ -2071,7 +2071,7 @@ export default function LiveTranslator() {
               minHeight: 38, width: isCompact ? '100%' : 'auto', textAlign: isCompact ? 'center' : 'left',
             }}
           >
-            ← Back to class
+            {t('← Back to class')}
           </button>
         </div>
       {pdfToast && (

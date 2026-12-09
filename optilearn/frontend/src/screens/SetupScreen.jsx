@@ -3,6 +3,8 @@ import { Navigate, useNavigate } from 'react-router-dom'
 import { ChalkboardTeacher, Eye, EyeSlash, ShieldCheck, Student, Users, WifiHigh } from '@phosphor-icons/react'
 import { getSetupRequired, setupAdmin } from '../api/client'
 import { useAuth } from '../context/AuthContext'
+import UiLanguageSwitch from '../components/UiLanguageSwitch'
+import { t } from '../i18n'
 
 const inputStyle = {
   minHeight: 46,
@@ -44,15 +46,15 @@ export default function SetupScreen() {
     e.preventDefault()
     setError('')
     if (!form.display_name.trim() || !form.username.trim() || !form.password) {
-      setError('Please complete every field.')
+      setError(t('Please complete every field.'))
       return
     }
     if (form.password.length < 6) {
-      setError('Password must be at least 6 characters.')
+      setError(t('Password must be at least 6 characters.'))
       return
     }
     if (form.password !== form.confirm) {
-      setError('Passwords do not match.')
+      setError(t('Passwords do not match.'))
       return
     }
     setSaving(true)
@@ -70,7 +72,7 @@ export default function SetupScreen() {
         setShowHotspotStep(true)
       }
     } catch (err) {
-      setError(err.message || 'Setup could not be completed.')
+      setError(err.message || t('Setup could not be completed.'))
       setSaving(false)
     }
   }
@@ -87,8 +89,8 @@ export default function SetupScreen() {
     const steps = [
       {
         Icon: WifiHigh,
-        title: 'Turn on your WiFi Hotspot',
-        description: "Go to Windows Settings > Network > Mobile Hotspot > Turn On. Name it 'OptiLearn' so students know which network to join.",
+        title: t('Turn on your WiFi Hotspot'),
+        description: t("Go to Windows Settings > Network > Mobile Hotspot > Turn On. Name it 'OptiLearn' so students know which network to join."),
         action: (
           <a
             href="ms-settings:network-mobilehotspot"
@@ -102,19 +104,19 @@ export default function SetupScreen() {
               }
             }}
             style={{ ...inputStyle, minHeight: 42, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', textDecoration: 'none', fontWeight: 700, color: '#2a8dbf', background: 'rgba(42,141,191,0.12)' }}>
-            Open Hotspot Settings
+            {t('Open Hotspot Settings')}
           </a>
         ),
       },
       {
         Icon: ShieldCheck,
-        title: 'Run as Administrator for best experience',
-        description: "Right-click the OptiLearn shortcut and select 'Run as administrator'. This enables automatic student connection when they join your WiFi.",
+        title: t('Run as Administrator for best experience'),
+        description: t("Right-click the OptiLearn shortcut and select 'Run as administrator'. This enables automatic student connection when they join your WiFi."),
       },
       {
         Icon: Users,
-        title: 'Students connect automatically',
-        description: 'Once your hotspot is on, students who join your WiFi can open OptiLearn from the sign-in prompt, QR code, or classroom address.',
+        title: t('Students connect automatically'),
+        description: t('Once your hotspot is on, students who join your WiFi can open OptiLearn from the sign-in prompt, QR code, or classroom address.'),
       },
     ]
 
@@ -126,8 +128,8 @@ export default function SetupScreen() {
               <WifiHigh size={32} weight="duotone" />
             </span>
             <div>
-              <h1 style={{ margin: 0, fontSize: '1.55rem' }}>One more thing before your first class</h1>
-              <p style={{ margin: '6px 0 0', color: 'var(--text-muted)' }}>Set up the classroom connection so students can join smoothly.</p>
+              <h1 style={{ margin: 0, fontSize: '1.55rem' }}>{t('One more thing before your first class')}</h1>
+              <p style={{ margin: '6px 0 0', color: 'var(--text-muted)' }}>{t('Set up the classroom connection so students can join smoothly.')}</p>
             </div>
           </header>
 
@@ -145,7 +147,7 @@ export default function SetupScreen() {
           </div>
 
           <button type="button" onClick={finishHotspotStep} style={{ minHeight: 48, border: 'none', borderRadius: 12, background: '#2a8dbf', color: '#fff', fontWeight: 800, cursor: 'pointer' }}>
-            Got it, open dashboard
+            {t('Got it, open dashboard')}
           </button>
         </section>
       </main>
@@ -160,26 +162,27 @@ export default function SetupScreen() {
             <Student size={32} weight="duotone" />
           </span>
           <div>
-            <h1 style={{ margin: 0, fontSize: '1.55rem' }}>Welcome to OptiLearn</h1>
-            <p style={{ margin: '6px 0 0', color: 'var(--text-muted)' }}>Create your admin teacher account to get started.</p>
+            <h1 style={{ margin: 0, fontSize: '1.55rem' }}>{t('Welcome to OptiLearn')}</h1>
+            <p style={{ margin: '6px 0 0', color: 'var(--text-muted)' }}>{t('Create your admin teacher account to get started.')}</p>
           </div>
+          <UiLanguageSwitch style={{ justifySelf: 'center' }} />
         </header>
 
         <form onSubmit={submit} style={{ border: '1px solid var(--border)', borderRadius: 12, padding: 18, display: 'grid', gap: 12 }}>
           <label style={{ display: 'grid', gap: 5 }}>
-            <span style={{ color: 'var(--text-muted)', fontSize: '0.84rem' }}>Display Name</span>
-            <input style={inputStyle} value={form.display_name} onChange={(e) => setForm((f) => ({ ...f, display_name: e.target.value }))} placeholder="Ms. Tharushi" />
+            <span style={{ color: 'var(--text-muted)', fontSize: '0.84rem' }}>{t('Display Name')}</span>
+            <input style={inputStyle} value={form.display_name} onChange={(e) => setForm((f) => ({ ...f, display_name: e.target.value }))} placeholder={t('Ms. Tharushi')} />
           </label>
           <label style={{ display: 'grid', gap: 5 }}>
-            <span style={{ color: 'var(--text-muted)', fontSize: '0.84rem' }}>Username</span>
-            <input style={inputStyle} value={form.username} onChange={(e) => setForm((f) => ({ ...f, username: e.target.value }))} placeholder="admin" autoComplete="username" />
+            <span style={{ color: 'var(--text-muted)', fontSize: '0.84rem' }}>{t('Username')}</span>
+            <input style={inputStyle} value={form.username} onChange={(e) => setForm((f) => ({ ...f, username: e.target.value }))} placeholder={t('admin')} autoComplete="username" />
           </label>
           <label style={{ display: 'grid', gap: 5 }}>
-            <span style={{ color: 'var(--text-muted)', fontSize: '0.84rem' }}>Email <span style={{ opacity: 0.5 }}>(optional)</span></span>
-            <input style={inputStyle} type="email" value={form.email} onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))} placeholder="teacher@school.org" autoComplete="email" />
+            <span style={{ color: 'var(--text-muted)', fontSize: '0.84rem' }}>{t('Email')}{' '}<span style={{ opacity: 0.5 }}>{t('(optional)')}</span></span>
+            <input style={inputStyle} type="email" value={form.email} onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))} placeholder={t('teacher@school.org')} autoComplete="email" />
           </label>
           <label style={{ display: 'grid', gap: 5 }}>
-            <span style={{ color: 'var(--text-muted)', fontSize: '0.84rem' }}>Password</span>
+            <span style={{ color: 'var(--text-muted)', fontSize: '0.84rem' }}>{t('Password')}</span>
             <div style={{ display: 'flex', border: '1px solid var(--border)', borderRadius: 12, overflow: 'hidden' }}>
               <input
                 {...secretInputProps}
@@ -188,19 +191,19 @@ export default function SetupScreen() {
                 value={form.password}
                 onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
               />
-              <button type="button" onClick={() => setShowPassword((v) => !v)} aria-label="Toggle password visibility" style={{ width: 48, border: 'none', background: 'var(--surface-soft)', color: 'var(--text-muted)', cursor: 'pointer' }}>
+              <button type="button" onClick={() => setShowPassword((v) => !v)} aria-label={t('Toggle password visibility')} style={{ width: 48, border: 'none', background: 'var(--surface-soft)', color: 'var(--text-muted)', cursor: 'pointer' }}>
                 {showPassword ? <EyeSlash size={18} /> : <Eye size={18} />}
               </button>
             </div>
           </label>
           <label style={{ display: 'grid', gap: 5 }}>
-            <span style={{ color: 'var(--text-muted)', fontSize: '0.84rem' }}>Confirm Password</span>
+            <span style={{ color: 'var(--text-muted)', fontSize: '0.84rem' }}>{t('Confirm Password')}</span>
             <input {...secretInputProps} name="optilearn_setup_password_confirm" style={{ ...inputStyle, WebkitTextSecurity: 'disc' }} value={form.confirm} onChange={(e) => setForm((f) => ({ ...f, confirm: e.target.value }))} />
           </label>
           {error && <div style={{ color: 'var(--warning)', fontSize: '0.84rem' }}>{error}</div>}
           <button type="submit" disabled={saving} style={{ minHeight: 46, border: 'none', borderRadius: 12, background: '#2a8dbf', color: '#fff', fontWeight: 700, cursor: saving ? 'default' : 'pointer', display: 'inline-flex', justifyContent: 'center', alignItems: 'center', gap: 8 }}>
             <ChalkboardTeacher size={18} weight="duotone" />
-            {saving ? 'Creating...' : 'Create Admin Account'}
+            {saving ? t('Creating...') : t('Create Admin Account')}
           </button>
         </form>
       </section>

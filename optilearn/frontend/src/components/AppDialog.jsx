@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
+import { t } from '../i18n'
 
 // In-app replacements for window.alert and window.confirm.
 // The browser's own boxes are titled with the page address ("localhost:8000 says"),
@@ -54,7 +55,7 @@ function Dialog({ message, confirmLabel, cancelLabel, danger, onClose }) {
               onClick={() => onClose(false)}
               style={{ background: 'transparent', color: 'var(--text, inherit)', border: '1px solid var(--border, #ccc)', borderRadius: 10, padding: '8px 14px', cursor: 'pointer' }}
             >
-              {cancelLabel}
+              {t(cancelLabel)}
             </button>
           )}
           <button
@@ -63,7 +64,7 @@ function Dialog({ message, confirmLabel, cancelLabel, danger, onClose }) {
             onClick={() => onClose(true)}
             style={{ background: danger ? '#d9534f' : '#2a8dbf', color: '#fff', border: 'none', borderRadius: 10, padding: '8px 14px', fontWeight: 700, cursor: 'pointer' }}
           >
-            {confirmLabel}
+            {t(confirmLabel)}
           </button>
         </div>
       </div>

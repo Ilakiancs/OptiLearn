@@ -1,27 +1,28 @@
 import { useEffect, useRef, useState } from 'react'
 import { getNetworkMode, setNetworkMode } from '../api/client'
+import { t } from '../i18n'
 
 const POLL_MS = 30000
 
 function readDisplay(status) {
-  if (!status) return { label: 'Connecting…', dot: 'var(--border)', pulse: false }
+  if (!status) return { label: t('Connecting…'), dot: 'var(--border)', pulse: false }
   const network = status?.network || {}
   if (network.use_26b) {
     return {
-      label: 'Online',
+      label: t('Online'),
       dot: '#2e7d32',
       pulse: true,
     }
   }
   if (network.connected) {
     return {
-      label: 'Offline',
+      label: t('Offline'),
       dot: 'var(--color-primary)',
       pulse: false,
     }
   }
   return {
-    label: 'Offline',
+    label: t('Offline'),
     dot: 'rgba(255,255,255,0.72)',
     pulse: false,
   }
@@ -61,9 +62,9 @@ export default function NetworkStatusPill({
       const data = await setNetworkMode(selectedMode)
       setStatus(data)
       setOpen(false)
-      showToast(selectedMode === 'offline' ? 'Offline mode on' : 'Auto mode on')
+      showToast(selectedMode === 'offline' ? t('Offline mode on') : t('Auto mode on'))
     } catch (_) {
-      showToast('Mode was not changed')
+      showToast(t('Mode was not changed'))
     }
   }
 
@@ -71,7 +72,7 @@ export default function NetworkStatusPill({
     refreshStatus()
     const interval = setInterval(refreshStatus, POLL_MS)
     const onModelSwitch = () => {
-      showToast('Switched to local model')
+      showToast(t('Switched to local model'))
       refreshStatus()
     }
     const onPointerDown = (event) => {
@@ -177,7 +178,7 @@ export default function NetworkStatusPill({
               checked={selectedMode === 'auto'}
               onChange={() => setSelectedMode('auto')}
             />
-            Auto
+            {t('Auto')}
           </label>
           <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, marginBottom: 12 }}>
             <input
@@ -187,7 +188,7 @@ export default function NetworkStatusPill({
               checked={selectedMode === 'offline'}
               onChange={() => setSelectedMode('offline')}
             />
-            Force offline
+            {t('Force offline')}
           </label>
           <button
             type="button"
@@ -203,7 +204,7 @@ export default function NetworkStatusPill({
               cursor: 'pointer',
             }}
           >
-            Apply
+            {t('Apply')}
           </button>
         </div>
       )}

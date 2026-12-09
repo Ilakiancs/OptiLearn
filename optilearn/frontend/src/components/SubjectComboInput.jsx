@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { getSubjects } from '../api/client'
+import { t } from '../i18n'
 
 export default function SubjectComboInput({ value, onChange, required, error }) {
   const { data: subjects = [] } = useQuery({ queryKey: ['subjects'], queryFn: getSubjects })
@@ -105,7 +106,7 @@ export default function SubjectComboInput({ value, onChange, required, error }) 
             setOpen(false)
           }
         }}
-        placeholder="e.g. Mathematics"
+        placeholder={t('e.g. Mathematics')}
         aria-required={required ? 'true' : undefined}
         style={inputStyle}
         autoComplete="off"
@@ -148,8 +149,8 @@ export default function SubjectComboInput({ value, onChange, required, error }) 
         }}>
           <span>
             {awaitingConfirm
-              ? `Confirm adding "${pendingSubject}" as a subject?`
-              : `Add "${trimmed}" as a new subject?`}
+              ? t('Confirm adding "{subject}" as a subject?', { subject: pendingSubject })
+              : t('Add "{subject}" as a new subject?', { subject: trimmed })}
           </span>
           <span style={{ display: 'inline-flex', gap: 6, marginLeft: 'auto' }}>
             {awaitingConfirm && (
@@ -164,7 +165,7 @@ export default function SubjectComboInput({ value, onChange, required, error }) 
                   cursor: 'pointer', flexShrink: 0,
                 }}
               >
-                Cancel
+                {t('Cancel')}
               </button>
             )}
             <button
@@ -177,7 +178,7 @@ export default function SubjectComboInput({ value, onChange, required, error }) 
                 fontWeight: 600, cursor: 'pointer', flexShrink: 0,
               }}
             >
-              {awaitingConfirm ? 'Confirm' : 'Add'}
+              {awaitingConfirm ? t('Confirm') : t('Add')}
             </button>
           </span>
         </div>

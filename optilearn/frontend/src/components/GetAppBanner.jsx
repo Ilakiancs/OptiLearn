@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { RocketLaunch, X, TextAa } from '@phosphor-icons/react'
 import { getPrompt, clearPrompt, subscribe, unsubscribe } from '../pwaInstall'
+import { t } from '../i18n'
 
 const KEY_INSTALLED = 'optilearn_pwa_installed'
 const KEY_DISMISSED = 'optilearn_pwa_install_dismissed'
@@ -33,12 +34,12 @@ function isIOS() {
 
 function getPlatformInstructions() {
   if (isIOS()) {
-    return 'Tap the Share button (□↑) at the bottom of Safari, then tap "Add to Home Screen" and tap "Add".'
+    return t('Tap the Share button (□↑) at the bottom of Safari, then tap "Add to Home Screen" and tap "Add".')
   }
   if (/android/i.test(navigator.userAgent)) {
-    return 'Tap the ⋮ menu (three dots) in Chrome, then tap "Add to Home screen" or "Install app".'
+    return t('Tap the ⋮ menu (three dots) in Chrome, then tap "Add to Home screen" or "Install app".')
   }
-  return 'Click the ⊕ install icon in Chrome\'s address bar, or open the Chrome menu and select "Install OptiLearn".'
+  return t('Click the ⊕ install icon in Chrome\'s address bar, or open the Chrome menu and select "Install OptiLearn".')
 }
 
 export default function GetAppBanner({ compact = false }) {
@@ -83,7 +84,7 @@ export default function GetAppBanner({ compact = false }) {
   const fontButton = (
     <button type="button" className="pill-button" onClick={() => setShowFontModal(true)}>
       <TextAa size={18} weight="duotone" />
-      <span>Dyslexia-friendly font</span>
+      <span>{t('Dyslexia-friendly font')}</span>
     </button>
   )
 
@@ -115,7 +116,7 @@ export default function GetAppBanner({ compact = false }) {
           <span style={{ background: 'rgba(42,141,191,0.12)', color: '#2a8dbf', borderRadius: 10, padding: 8, display: 'flex' }}>
             <RocketLaunch size={20} weight="duotone" />
           </span>
-          <strong style={{ fontSize: '1rem' }}>Add OptiLearn to Home Screen</strong>
+          <strong style={{ fontSize: '1rem' }}>{t('Add OptiLearn to Home Screen')}</strong>
         </div>
         <p style={{ margin: 0, fontSize: '0.92rem', color: 'var(--color-text-muted, var(--text-muted))', lineHeight: 1.6 }}>
           {getPlatformInstructions()}
@@ -125,7 +126,7 @@ export default function GetAppBanner({ compact = false }) {
           onClick={() => setShowModal(false)}
           style={{ background: '#2a8dbf', color: '#fff', border: 'none', borderRadius: 10, padding: '10px 0', fontWeight: 700, cursor: 'pointer' }}
         >
-          Got it
+          {t('Got it')}
         </button>
       </div>
     </div>
@@ -144,19 +145,19 @@ export default function GetAppBanner({ compact = false }) {
           <span style={{ background: 'rgba(42,141,191,0.08)', color: 'var(--color-primary, #2a8dbf)', borderRadius: 10, padding: 8, display: 'flex' }}>
             <RocketLaunch size={18} weight="duotone" />
           </span>
-          <strong style={{ fontSize: '1rem' }}>Dyslexia-friendly font</strong>
+          <strong style={{ fontSize: '1rem' }}>{t('Dyslexia-friendly font')}</strong>
         </div>
         <p style={{ margin: 0, fontSize: '0.92rem', color: 'var(--color-text-muted, var(--text-muted))', lineHeight: 1.5 }}>
-          Choose a dyslexia-friendly font for the UI. This will apply immediately and be remembered.
+          {t('Choose a dyslexia-friendly font for the UI. This will apply immediately and be remembered.')}
         </p>
         <div style={{ display: 'grid', gap: 8 }}>
           <label style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <input type="radio" name="optilearn-font" checked={fontChoice === 'default'} onChange={() => applyFontChoice('default')} />
-            <span>Default UI font</span>
+            <span>{t('Default UI font')}</span>
           </label>
           <label style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <input type="radio" name="optilearn-font" checked={fontChoice === 'opendyslexia'} onChange={() => applyFontChoice('opendyslexia')} />
-            <span>OpenDyslexia (dyslexia-friendly)</span>
+            <span>{t('OpenDyslexia (dyslexia-friendly)')}</span>
           </label>
         </div>
         <div style={{ display: 'flex', gap: 10, marginTop: 6 }}>
@@ -165,14 +166,14 @@ export default function GetAppBanner({ compact = false }) {
             onClick={() => setShowFontModal(false)}
             style={{ background: 'transparent', color: 'var(--text)', border: '1px solid var(--border)', borderRadius: 10, padding: '8px 12px', cursor: 'pointer' }}
           >
-            Close
+            {t('Close')}
           </button>
           <button
             type="button"
             onClick={() => { applyFontChoice(fontChoice); setShowFontModal(false) }}
             style={{ background: '#2a8dbf', color: '#fff', border: 'none', borderRadius: 10, padding: '8px 12px', fontWeight: 700, cursor: 'pointer' }}
           >
-            Save
+            {t('Save')}
           </button>
         </div>
       </div>
@@ -207,7 +208,7 @@ export default function GetAppBanner({ compact = false }) {
           style={{ color: 'var(--color-primary, #2a8dbf)', fontWeight: 700 }}
         >
           <RocketLaunch size={18} weight="duotone" />
-          <span>Add to Home Screen</span>
+          <span>{t('Add to Home Screen')}</span>
         </button>
         {modal}
         {fontModal}
@@ -223,8 +224,8 @@ export default function GetAppBanner({ compact = false }) {
             <RocketLaunch size={22} weight="duotone" />
           </div>
           <div>
-            <div style={{ fontWeight: 700, fontSize: '0.97rem' }}>Add OptiLearn to Home Screen</div>
-            <div style={{ fontSize: '0.8rem', opacity: 0.85 }}>Access your classes offline, anytime</div>
+            <div style={{ fontWeight: 700, fontSize: '0.97rem' }}>{t('Add OptiLearn to Home Screen')}</div>
+            <div style={{ fontSize: '0.8rem', opacity: 0.85 }}>{t('Access your classes offline, anytime')}</div>
           </div>
         </div>
         <button
@@ -232,7 +233,7 @@ export default function GetAppBanner({ compact = false }) {
           style={{ width: '100%', padding: '11px 0', background: 'white', color: '#2a8dbf', border: 'none', borderRadius: 10, fontWeight: 700, fontSize: '0.95rem', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
         >
           <RocketLaunch size={17} weight="duotone" />
-          Add to Home Screen
+          {t('Add to Home Screen')}
         </button>
       <div style={{ marginTop: 8 }}>
         {fontButton}

@@ -33,32 +33,29 @@ import MasteryBadge from '../components/MasteryBadge'
 import QuizCard from '../components/QuizCard'
 import Spinner from '../components/Spinner'
 import { useSSE } from '../hooks/useSSE'
+import { formatDate, languageName as localLanguageName, levelLabel, t, tk } from '../i18n'
 
 const TOOL_LABELS = {
-  detect_language: 'Checking language...',
-  retrieve_curriculum: 'Looking up curriculum...',
-  generate_quiz: 'Preparing a quick check...',
-  update_progress: 'Saving progress...',
+  detect_language: tk('Checking language...'),
+  retrieve_curriculum: tk('Looking up curriculum...'),
+  generate_quiz: tk('Preparing a quick check...'),
+  update_progress: tk('Saving progress...'),
 }
 
 function encouragement(score) {
-  if (score === 1) return "Perfect! You've got this."
-  if (score >= 0.75) return 'Great work, keep it up!'
-  if (score >= 0.5) return "Good effort. Let's keep practicing."
-  return "Let's look at this again together."
+  if (score === 1) return t("Perfect! You've got this.")
+  if (score >= 0.75) return t('Great work, keep it up!')
+  if (score >= 0.5) return t("Good effort. Let's keep practicing.")
+  return t("Let's look at this again together.")
 }
 
 function sessionDateLabel(value) {
-  if (!value) return 'Saved chat'
-  try {
-    return new Date(value).toLocaleString()
-  } catch (_) {
-    return value
-  }
+  if (!value) return t('Saved chat')
+  return formatDate(value, { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) || value
 }
 
 function previewText(value) {
-  return String(value || 'AI Tutor conversation')
+  return String(value || t('AI Tutor conversation'))
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 120)
@@ -236,20 +233,20 @@ export default function StudentSession() {
         setTutorWarmup(status)
         if (status.ready) return
         if (status.error) {
-          setUiMessage('The AI tutor is still getting ready. You can try again in a moment.')
+          setUiMessage(t('The AI tutor is still getting ready. You can try again in a moment.'))
           return
         }
         attempts += 1
         if (attempts >= 30) {
-          setTutorWarmup(prev => ({ ...prev, loading: false, error: 'Tutor warmup is taking longer than expected.' }))
-          setUiMessage('The AI tutor is taking longer than expected. You can try sending in a moment.')
+          setTutorWarmup(prev => ({ ...prev, loading: false, error: t('Tutor warmup is taking longer than expected.') }))
+          setUiMessage(t('The AI tutor is taking longer than expected. You can try sending in a moment.'))
           return
         }
         timer = window.setTimeout(pollWarmup, 1500)
       } catch (err) {
         if (!active) return
-        setTutorWarmup({ ready: false, loading: false, error: err.message || 'Tutor warmup could not start.', model: '' })
-        setUiMessage('The AI tutor is still getting ready. You can try again in a moment.')
+        setTutorWarmup({ ready: false, loading: false, error: err.message || t('Tutor warmup could not start.'), model: '' })
+        setUiMessage(t('The AI tutor is still getting ready. You can try again in a moment.'))
       }
     }
 
@@ -304,7 +301,7 @@ export default function StudentSession() {
         if (err.message?.includes('404') || err.message?.includes('not found')) {
           navigate('/')
         } else {
-          setUiMessage(err.message || 'The tutor is still getting ready.')
+          setUiMessage(err.message || t('The tutor is still getting ready.'))
         }
       }
     }
@@ -345,7 +342,7 @@ export default function StudentSession() {
     const sid = sessId || sessionId
     if (!sid) return
 
-    appendUserMessage(text, img ? { type: 'image', label: imageAttachment?.name ? `Image attached: ${imageAttachment.name}` : 'Image attached' } : null)
+    appendUserMessage(text, img ? { type: 'image', label: imageAttachment?.name ? t('Image attached: {name}', { name: imageAttachment.name }) : t('Image attached') } : null)
     appendAssistantMessage()
     setIsThinking(true)
     setActiveToolNotice(null)
@@ -365,7 +362,7 @@ export default function StudentSession() {
           updateLastAssistant(content)
         },
         onToolStart(tool) {
-          setActiveToolNotice(TOOL_LABELS[tool] || `Using ${tool}...`)
+          setActiveToolNotice(TOOL_LABELS[tool] ? t(TOOL_LABELS[tool]) : t('Using {tool}...', { tool }))
         },
         onToolDone(tool, result) {
           setActiveToolNotice(null)
@@ -403,7 +400,7 @@ export default function StudentSession() {
     const text = inputText.trim()
     if ((!text && !imageB64) || isThinking || tutorPreparing) return
     const img = imageB64
-    const fallbackText = 'Please help me understand this image.'
+    const fallbackText = t('Please help me understand this image.')
     setInputText('')
     setImageB64(null)
     setImageAttachment(null)
@@ -424,7 +421,7 @@ export default function StudentSession() {
     setIsUploadingImage(true)
     const blobUrl = URL.createObjectURL(file)
     setImageAttachment({
-      name: file.name || 'Selected image',
+      name: file.name || t('Selected image'),
       size: file.size || 0,
       preview: blobUrl,
       status: 'uploading',
@@ -434,7 +431,7 @@ export default function StudentSession() {
       URL.revokeObjectURL(blobUrl)
       setImageB64(image_b64)
       setImageAttachment({
-        name: file.name || 'Selected image',
+        name: file.name || t('Selected image'),
         size: file.size || 0,
         preview: `data:image/jpeg;base64,${image_b64}`,
         status: 'attached',
@@ -442,7 +439,7 @@ export default function StudentSession() {
     } catch (err) {
       URL.revokeObjectURL(blobUrl)
       setImageAttachment(null)
-      setUiMessage(err.message || 'The image could not be attached.')
+      setUiMessage(err.message || t('The image could not be attached.'))
     } finally {
       setIsUploadingImage(false)
     }
@@ -465,7 +462,7 @@ export default function StudentSession() {
       setMode('chat')
       setMessages(restored)
     } catch (err) {
-      setUiMessage(err.message || 'This saved chat could not be opened.')
+      setUiMessage(err.message || t('This saved chat could not be opened.'))
     } finally {
       setOpeningChatId(null)
     }
@@ -502,7 +499,7 @@ export default function StudentSession() {
           setQuizResult(result)
           setMode('result')
         } catch (_) {
-          setUiMessage('Could not save quiz results. Please check your connection.')
+          setUiMessage(t('Could not save quiz results. Please check your connection.'))
           setMode('chat')
         }
       }
@@ -526,7 +523,7 @@ export default function StudentSession() {
       const data = await startPersonaCall(persona.id, student?.name || 'Student')
       setPersonaCallData({ ...data, persona })
     } catch (err) {
-      setUiMessage(err.message || 'Could not connect to learning companion.')
+      setUiMessage(err.message || t('Could not connect to learning companion.'))
     } finally {
       setPersonaLoading(false)
     }
@@ -535,12 +532,12 @@ export default function StudentSession() {
   const languageOptions = languages.length
     ? languages
     : [{ code: conversationLanguage || 'en', name: (conversationLanguage || 'en').toUpperCase(), flag: '' }]
-  const languageName = languageOptions.find(lang => lang.code === conversationLanguage)?.name || conversationLanguage.toUpperCase()
+  const languageName = localLanguageName(conversationLanguage, languageOptions.find(lang => lang.code === conversationLanguage)?.name || conversationLanguage.toUpperCase())
   const topMastery = student?.topic_mastery?.[0]
   const tutorPreparing = tutorWarmup.loading && !tutorWarmup.ready && !tutorWarmup.error
   const tutorCanSend = tutorWarmup.ready || !!tutorWarmup.error
   const warmupUiMessage = tutorWarmup.error && !tutorWarmup.ready
-    ? 'The AI tutor is still getting ready. You can try again in a moment.'
+    ? t('The AI tutor is still getting ready. You can try again in a moment.')
     : ''
   const visibleUiMessage = uiMessage || warmupUiMessage
 
@@ -552,7 +549,7 @@ export default function StudentSession() {
             <Sparkle size={21} weight="duotone" />
           </span>
           <div style={{ minWidth: 0, flex: 1 }}>
-            <div style={{ fontWeight: 800, fontSize: '1.08rem' }}>AI Tutor</div>
+            <div style={{ fontWeight: 800, fontSize: '1.08rem' }}>{t('AI Tutor')}</div>
             <div style={{ color: 'var(--text-muted)', fontSize: '0.82rem' }}>
               Gemma 4 E2B · {languageName}
             </div>
@@ -564,12 +561,12 @@ export default function StudentSession() {
               className="tutor-icon-button"
               onClick={() => setShowPersonaPicker(true)}
               disabled={personaLoading}
-              title="Talk with a learning companion"
+              title={t('Talk with a learning companion')}
               style={{ gap: 6, paddingInline: 12, minWidth: 'auto', borderColor: 'var(--accent)', color: 'var(--accent)' }}
             >
               {personaLoading
-                ? <span style={{ fontSize: '0.78rem' }}>Connecting…</span>
-                : <><ChatCircleText size={18} weight="duotone" /><span style={{ fontSize: '0.78rem', fontWeight: 700 }}>Talk</span></>
+                ? <span style={{ fontSize: '0.78rem' }}>{t('Connecting…')}</span>
+                : <><ChatCircleText size={18} weight="duotone" /><span style={{ fontSize: '0.78rem', fontWeight: 700 }}>{t('Talk')}</span></>
               }
             </button>
           )}
@@ -586,7 +583,7 @@ export default function StudentSession() {
               disabled={isThinking}
             >
               {languageOptions.map(lang => (
-                <option key={lang.code} value={lang.code}>{lang.flag} {lang.name}</option>
+                <option key={lang.code} value={lang.code}>{lang.flag} {localLanguageName(lang.code, lang.name)}</option>
               ))}
             </select>
           </label>
@@ -638,7 +635,7 @@ export default function StudentSession() {
               fontWeight: 700,
             }}>
               <Spinner size={16} color="var(--accent)" />
-              <span>Preparing AI tutor...</span>
+              <span>{t('Preparing AI tutor...')}</span>
             </div>
           )}
           {messages.map((msg, i) => (
@@ -673,7 +670,7 @@ export default function StudentSession() {
             <span style={{ color: 'var(--text)', display: 'grid', gap: 2, minWidth: 0, flex: 1, fontSize: '0.88rem' }}>
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontWeight: 800 }}>
                 {isUploadingImage ? <Spinner size={16} color="var(--accent)" /> : <CheckCircle size={18} weight="fill" color="var(--accent)" />}
-                {isUploadingImage ? 'Attaching image...' : 'Image attached'}
+                {isUploadingImage ? t('Attaching image...') : t('Image attached')}
               </span>
               {imageAttachment?.name && (
                 <span style={{ color: 'var(--text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -685,7 +682,7 @@ export default function StudentSession() {
               type="button"
               className="tutor-icon-button"
               onClick={() => { setImageB64(null); setImageAttachment(null) }}
-              aria-label="Remove image"
+              aria-label={t('Remove image')}
               disabled={isUploadingImage}
             >
               <X size={18} weight="bold" />
@@ -709,7 +706,7 @@ export default function StudentSession() {
             onChange={handleImageSelect}
             style={{ display: 'none' }}
           />
-          <button type="button" onClick={() => fileInputRef.current?.click()} className="tutor-icon-button" title="Attach photo">
+          <button type="button" onClick={() => fileInputRef.current?.click()} className="tutor-icon-button" title={t('Attach photo')}>
             <Camera size={22} weight="duotone" />
           </button>
           <textarea
@@ -717,10 +714,10 @@ export default function StudentSession() {
             onChange={e => setInputText(e.target.value)}
             onKeyDown={handleKeyDown}
             rows={1}
-            placeholder={tutorPreparing ? 'Preparing AI tutor...' : 'Ask anything...'}
+            placeholder={tutorPreparing ? t('Preparing AI tutor...') : t('Ask anything...')}
             className="tutor-input"
           />
-          <button type="button" onClick={handleSend} disabled={!tutorCanSend || isThinking || isUploadingImage || (!inputText.trim() && !imageB64)} className="tutor-send" aria-label="Send">
+          <button type="button" onClick={handleSend} disabled={!tutorCanSend || isThinking || isUploadingImage || (!inputText.trim() && !imageB64)} className="tutor-send" aria-label={t('Send')}>
             {isThinking ? <Spinner size={22} color="#fff" /> : <PaperPlaneTilt size={22} weight="bold" />}
           </button>
         </div>
@@ -733,22 +730,22 @@ export default function StudentSession() {
       <aside className="surface-card tutor-panel" style={{ padding: 14 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
           <ClockCounterClockwise size={20} weight="duotone" color="var(--accent)" />
-          <div style={{ fontWeight: 800, flex: 1 }}>Saved Chats</div>
+          <div style={{ fontWeight: 800, flex: 1 }}>{t('Saved Chats')}</div>
           {savedChatsLoading && <Spinner size={18} color="var(--accent)" />}
         </div>
         <button
           type="button"
           className="pill-button primary"
-          onClick={() => startFreshChat(student).catch(err => setUiMessage(err.message || 'A new chat could not be opened yet.'))}
+          onClick={() => startFreshChat(student).catch(err => setUiMessage(err.message || t('A new chat could not be opened yet.')))}
           style={{ width: '100%', justifyContent: 'center', marginBottom: 12 }}
         >
           <Plus size={18} weight="bold" />
-          <span>New Chat</span>
+          <span>{t('New Chat')}</span>
         </button>
         <div style={{ display: 'grid', gap: 8, overflowY: 'auto', minHeight: 0, paddingRight: 2 }}>
           {!savedChatsLoading && savedChats.length === 0 && (
             <div style={{ color: 'var(--text-muted)', fontSize: '0.9rem', lineHeight: 1.5, padding: 8 }}>
-              Saved tutor chats will appear here after your first message.
+              {t('Saved tutor chats will appear here after your first message.')}
             </div>
           )}
           {savedChats.map(chat => (
@@ -784,10 +781,10 @@ export default function StudentSession() {
         <section className="surface-card tutor-panel" style={{ padding: 22 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }}>
             <div>
-              <div style={{ fontWeight: 800, fontSize: '1.08rem' }}>Quick check</div>
+              <div style={{ fontWeight: 800, fontSize: '1.08rem' }}>{t('Quick check')}</div>
               {currentTopic && <div style={{ color: 'var(--text-muted)', fontSize: '0.86rem' }}>{currentTopic}</div>}
             </div>
-            <span style={{ color: 'var(--text-muted)', fontSize: '0.86rem' }}>{quizIndex + 1} of {total}</span>
+            <span style={{ color: 'var(--text-muted)', fontSize: '0.86rem' }}>{t('{current} of {total}', { current: quizIndex + 1, total })}</span>
           </div>
           <div style={{ height: 6, background: 'var(--surface-soft)', border: '1px solid var(--border)', borderRadius: 999, overflow: 'hidden', marginBottom: 24 }}>
             <div style={{ height: '100%', width: `${((quizIndex + 1) / total) * 100}%`, background: 'var(--accent)' }} />
@@ -818,15 +815,15 @@ export default function StudentSession() {
           <div style={{ fontSize: '3rem', fontWeight: 800, color: 'var(--accent)', marginBottom: 8 }}>
             {correct} / {total}
           </div>
-          <p style={{ color: 'var(--text-muted)', marginBottom: 24 }}>completed</p>
+          <p style={{ color: 'var(--text-muted)', marginBottom: 24 }}>{t('completed')}</p>
           {levelChanged && (
             <div style={{ background: 'var(--accent-soft)', color: 'var(--text)', border: '1px solid var(--border)', borderRadius: 12, padding: '12px 20px', marginBottom: 20, fontWeight: 700 }}>
-              You reached {quizResult.new_level.charAt(0).toUpperCase() + quizResult.new_level.slice(1)}!
+              {t('You reached {level}!', { level: levelLabel(quizResult.new_level) })}
             </div>
           )}
           <div style={{ width: '100%', maxWidth: 420, marginBottom: 24 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-muted)', fontSize: '0.86rem', marginBottom: 6 }}>
-              <span>Mastery: {currentTopic || 'topic'}</span>
+              <span>{t('Mastery: {topic}', { topic: currentTopic || t('topic') })}</span>
               <span>{Math.round(quizResult.mastery * 100)}%</span>
             </div>
             <div style={{ height: 10, background: 'var(--surface-soft)', border: '1px solid var(--border)', borderRadius: 999, overflow: 'hidden' }}>
@@ -835,7 +832,7 @@ export default function StudentSession() {
           </div>
           <p style={{ fontSize: '1.05rem', marginBottom: 28 }}>{encouragement(quizResult.score)}</p>
           <button type="button" onClick={handleKeepLearning} className="pill-button primary" style={{ minWidth: 180, justifyContent: 'center' }}>
-            Keep learning
+            {t('Keep learning')}
           </button>
         </section>
         {renderSavedChats()}
