@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # scripts/setup.sh — one-shot installer for OptiLearn
 set -euo pipefail
+export PYTHONUTF8=1  # Windows consoles default to cp1252, which cannot print the check marks below
 
 echo "═══════════════════════════════════════"
 echo "  OptiLearn Setup"
@@ -11,16 +12,24 @@ echo "════════════════════════�
 # ──────────────────────────────────────────
 echo ""
 echo "▶ Checking Python version..."
-PYTHON="python3"
+PYTHON=""
+# On Windows (Git Bash) python3 is often the Microsoft Store stub and python may be
+# a newer, unsupported version, so prefer the py launcher; keep the first that runs.
+for candidate in "py -3.11" "py -3.12" python3 python py; do
+    if $candidate -c "import sys" &>/dev/null; then
+        PYTHON="$candidate"
+        break
+    fi
+done
 
-if ! command -v "$PYTHON" &>/dev/null; then
-    echo "ERROR: 'python3' not found. Please install Python 3.11 or higher."
+if [ -z "$PYTHON" ]; then
+    echo "ERROR: Python not found. Please install Python 3.11 or higher."
     exit 1
 fi
 
-PYTHON_VERSION=$("$PYTHON" -c "import sys; print(f'{sys.version_info.major}.{sys.version_info.minor}')")
-PYTHON_MAJOR=$("$PYTHON" -c "import sys; print(sys.version_info.major)")
-PYTHON_MINOR=$("$PYTHON" -c "import sys; print(sys.version_info.minor)")
+PYTHON_VERSION=$($PYTHON -c "import sys; print(f'{sys.version_info.major}.{sys.version_info.minor}')")
+PYTHON_MAJOR=$($PYTHON -c "import sys; print(sys.version_info.major)")
+PYTHON_MINOR=$($PYTHON -c "import sys; print(sys.version_info.minor)")
 
 if [ "$PYTHON_MAJOR" -lt 3 ] || { [ "$PYTHON_MAJOR" -eq 3 ] && [ "$PYTHON_MINOR" -lt 11 ]; }; then
     echo "ERROR: Python 3.11+ required. Found Python $PYTHON_VERSION."
@@ -35,9 +44,14 @@ echo "  ✓ Python $PYTHON_VERSION"
 # ──────────────────────────────────────────
 echo ""
 echo "▶ Creating virtual environment..."
-"$PYTHON" -m venv .venv
+$PYTHON -m venv .venv
 # shellcheck disable=SC1091
-source .venv/bin/activate
+if [ -f .venv/bin/activate ]; then
+    source .venv/bin/activate
+else
+    source .venv/Scripts/activate  # Windows venv layout
+fi
+PYTHON="python"  # from here on, use the venv's interpreter
 echo "  ✓ .venv created and activated"
 
 # ──────────────────────────────────────────
@@ -45,9 +59,9 @@ echo "  ✓ .venv created and activated"
 # ──────────────────────────────────────────
 echo ""
 echo "▶ Installing dependencies (this may take a few minutes)..."
-pip install --upgrade pip --quiet
-pip install -r requirements.txt
-pip install --no-deps paddleocr==2.7.0.3
+python -m pip install --upgrade pip --quiet
+python -m pip install -r requirements.txt
+python -m pip install --no-deps paddleocr==2.7.0.3
 python - <<'PY'
 import importlib.util
 from pathlib import Path

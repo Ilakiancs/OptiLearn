@@ -4,6 +4,7 @@ Opens OptiLearn as a native desktop app using PyWebView.
 Run this file to launch OptiLearn without a browser.
 """
 
+import asyncio
 import sys
 import os
 import threading
@@ -88,6 +89,10 @@ _LOADING_HTML = f"""
 
 _NO_WINDOW = getattr(__import__('subprocess'), 'CREATE_NO_WINDOW', 0)
 
+# The HTTP server's event loop. The HTTPS server runs on this same loop, because the
+# app keeps module-level asyncio semaphores and locks that only work on one loop (#50).
+_server_loop = None
+
 
 def _acquire_single_instance_lock():
     try:
@@ -168,7 +173,12 @@ def start_https_server():
         lifespan="off",
     )
     try:
-        uvicorn.Server(config).run()
+        server = uvicorn.Server(config)
+        if _server_loop is not None and _server_loop.is_running():
+            asyncio.run_coroutine_threadsafe(server.serve(), _server_loop).result()
+        else:
+            # HTTP is served by another process, so there is no shared state to protect.
+            server.run()
     except Exception as exc:
         _desktop_log(f'HTTPS server failed: {type(exc).__name__}: {exc}')
         _desktop_log(traceback.format_exc())
@@ -206,7 +216,16 @@ def start_server():
             log_level="info",
             access_log=True,
         )
-        uvicorn.Server(config).run()
+        global _server_loop
+        loop_factory = config.get_loop_factory()
+        loop = loop_factory() if loop_factory else asyncio.new_event_loop()
+        asyncio.set_event_loop(loop)
+        _server_loop = loop
+        try:
+            loop.run_until_complete(uvicorn.Server(config).serve())
+        finally:
+            _server_loop = None
+            loop.close()
     except Exception as exc:
         _desktop_log(f'HTTP server failed: {type(exc).__name__}: {exc}')
         _desktop_log(traceback.format_exc())

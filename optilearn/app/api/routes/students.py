@@ -55,10 +55,20 @@ async def create_student(body: CreateStudentRequest) -> dict:
     )
 
 
+_SECRET_STUDENT_FIELDS = ("pin_visible", "password_hash")
+
+
+def _without_secrets(student: dict) -> dict:
+    """Drop PIN and hash fields before a student record leaves the server."""
+    for field in _SECRET_STUDENT_FIELDS:
+        student.pop(field, None)
+    return student
+
+
 @router.get("")
-async def list_students() -> list[dict]:
-    """Return all students with their latest mastery summary."""
-    return await db.get_all_students()
+async def list_students(_teacher: dict = Depends(get_current_teacher)) -> list[dict]:
+    """Return all students with their latest mastery summary. Teacher-only."""
+    return [_without_secrets(s) for s in await db.get_all_students()]
 
 
 @router.get("/{student_id}/progress")
@@ -67,6 +77,7 @@ async def get_student_progress(student_id: str) -> dict:
     progress = await db.get_student_progress(student_id)
     if progress is None:
         raise HTTPException(status_code=404, detail=f"Student '{student_id}' not found.")
+    _without_secrets(progress["student"])
     return progress
 
 
@@ -163,7 +174,7 @@ async def get_student(student_id: str) -> dict:
         raise HTTPException(status_code=404, detail=f"Student '{student_id}' not found.")
     mastery = await db.get_student_mastery(student_id)
     student["topic_mastery"] = mastery
-    return student
+    return _without_secrets(student)
 
 
 @router.get("/{student_id}/export")

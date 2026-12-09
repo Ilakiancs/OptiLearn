@@ -18,6 +18,7 @@ from pathlib import Path
 from loguru import logger
 
 from app.core.config import settings
+from app.core.hf_models import local_model_path
 
 _asr_pipeline = None
 _asr_lock = asyncio.Lock()
@@ -163,7 +164,7 @@ async def _get_asr_pipeline():
             from transformers import pipeline
 
             _offline_env()
-            model_ref = _resolve_hf_asr_model()
+            model_ref = local_model_path(_resolve_hf_asr_model())
             logger.info("Loading Whisper ASR model: {}", model_ref)
             # pipeline() downloads model + processor together, avoiding partial-cache issues
             return pipeline(

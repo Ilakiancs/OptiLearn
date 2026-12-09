@@ -364,7 +364,24 @@ cd frontend && npm install && npm run build && cd ..
 
 Open `http://localhost:8000`. Students connect at `http://192.168.137.1:8000` over hotspot.
 
-**Windows classroom deployment:** double-click `start_admin.bat` — it opens firewall ports, sets hotspot DNS, builds the frontend, and starts the server in one step.
+**Windows:** install [Python 3.11](https://www.python.org/downloads/) (tick "Add python.exe to PATH" or use the `py` launcher), [Node.js 18+](https://nodejs.org/) and [Ollama](https://ollama.com/download), then in PowerShell:
+
+```powershell
+git clone https://github.com/Ilakiancs/OptiLearn
+cd OptiLearn\optilearn
+
+py -3.11 -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+ollama pull gemma4:e2b
+
+cd frontend; npm install; npm run build; cd ..
+
+.venv\Scripts\python -m uvicorn app.main:app --host 0.0.0.0 --port 8000
+```
+
+Open `http://localhost:8000` and create the teacher account. No `.env` file is needed for the local Ollama tutor. `./scripts/setup.sh` also works from Git Bash.
+
+**Windows classroom deployment:** once `.venv` exists (steps above), right-click `start_admin.bat` and choose **Run as administrator**. It opens firewall ports, sets hotspot DNS, builds the frontend, and starts the server in one step.
 
 #### Requirements
 
@@ -382,6 +399,8 @@ Open `http://localhost:8000`. Students connect at `http://192.168.137.1:8000` ov
 ### Option 2: Desktop App (for non-technical users)
 
 A one-click installer wraps the web app in Electron. No Python, no Node, no terminal.
+
+> **Not published yet:** the installers below have not been uploaded to Releases. Until they are, use Option 1.
 
 Download from [**Releases →**](https://github.com/Ilakiancs/OptiLearn/releases)
 
