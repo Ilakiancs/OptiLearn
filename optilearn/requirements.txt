@@ -63,7 +63,9 @@ zeroconf>=0.131.0
 # OCR runtime deps (paddleocr itself has a PyMuPDF<1.21 conflict — install separately)
 # Full OCR install: pip install --no-deps paddleocr==2.7.0.3
 # See requirements-ocr.txt for the complete step-by-step.
-paddlepaddle>=2.6.0    # CPU build; swap for paddlepaddle-gpu if GPU available
+# paddleocr 2.7 models crash on paddle 3.x ("OneDnnContext does not have the input
+# Filter", fused_conv2d), so every photo fell through to the slower vision model.
+paddlepaddle==2.6.2    # CPU build; works with NumPy 2 after the imgaug patch
 shapely>=2.0.0
 scikit-image>=0.21.0
 imgaug>=0.4.0

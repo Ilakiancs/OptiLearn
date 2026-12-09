@@ -28,6 +28,7 @@ from pydantic import BaseModel
 
 from app.api.sse import sse as _sse
 from app.core.config import settings
+from app.core.glossary import glossary_prompt_block
 from app.core.languages import language_prompt_label
 from app.core.prompts import OPTILEARN_26B_SYSTEM_PROMPT
 from app.core.text_formatting import normalize_ai_output
@@ -700,11 +701,23 @@ Rules:
     return _normalize_extracted_text("".join(pieces))
 
 
-def _extract_pdf_page_text(page: object, page_num: int) -> str:
+def _extract_pdf_page_text(page: object, page_num: int, language: str | None = None) -> str:
+    """
+    Return the page's text, or "" when it has no usable text.
+
+    An empty result makes the translate step read the rendered page with the vision
+    model. That covers scanned pages and PDFs typed in legacy FM Sinhala or Bamini
+    Tamil fonts, whose text layer is ASCII mojibake rather than Sinhala or Tamil.
+    """
+    from app.services.ocr_client import extracted_text_usable
+
     try:
         raw_text = _normalize_extracted_text(page.get_text())  # type: ignore[attr-defined]
     except Exception as exc:
         logger.warning("PDF text extraction failed on page {}: {}", page_num, exc)
+        raw_text = ""
+    if raw_text and not extracted_text_usable(raw_text, language):
+        logger.info("PDF page {} text layer is not readable text (legacy font?); will use the page image", page_num)
         raw_text = ""
 
     if raw_text and (len(raw_text) >= 100 or len(raw_text.split()) >= 15):
@@ -713,12 +726,28 @@ def _extract_pdf_page_text(page: object, page_num: int) -> str:
     try:
         text_page = page.get_textpage_ocr(full=True, dpi=300)  # type: ignore[attr-defined]
         ocr_text = _normalize_extracted_text(page.get_text(textpage=text_page))  # type: ignore[attr-defined]
-        if ocr_text:
+        if ocr_text and extracted_text_usable(ocr_text, language):
             return ocr_text
     except Exception as exc:
         logger.warning("PDF OCR failed on page {}: {}", page_num, exc)
 
     return raw_text
+
+
+def _pdf_page_image_b64(file_path: str, page_num: int) -> str:
+    """Render one PDF page as a base64 JPEG for the vision model, or "" on failure."""
+    try:
+        import fitz
+
+        with fitz.open(file_path) as doc:
+            page = doc[page_num - 1]
+            longest = max(page.rect.width, page.rect.height) or 1
+            zoom = max(0.5, min(3.0, settings.IMAGE_MAX_PX / longest))
+            pix = page.get_pixmap(matrix=fitz.Matrix(zoom, zoom), alpha=False)
+            return base64.b64encode(pix.tobytes("jpeg")).decode()
+    except Exception as exc:
+        logger.warning("Could not render PDF page {} for the vision model: {}", page_num, exc)
+        return ""
 
 _TRANSLATE_PROMPT = """\
 Translate the following educational content into {target_language}.
@@ -786,6 +815,15 @@ Example: ["Question one?", "Question two?", "Question three?"]
 Write all 3 questions in {language}.
 Generate 3 questions a grade {grade_level} student might ask about:
 {context}"""
+
+
+async def _original_material_text(material_id: str) -> str:
+    """The untranslated text of a material, for looking up standard subject terms."""
+    pages = _translation_cache.get(f"pages_{material_id}")
+    if isinstance(pages, list) and pages:
+        return "\n".join(str(p.get("text") or "") for p in pages)[:6000]
+    material = await db.get_material(material_id)
+    return str((material or {}).get("preview") or "")
 
 
 def _parse_tutor_history(raw: str | None) -> list[dict]:
@@ -1007,6 +1045,8 @@ async def upload_material(
 
             if not ocr_text:
                 ocr_text = await asyncio.to_thread(_ocr_image_text, raw)
+                if ocr_text and not ocr_client.extracted_text_usable(ocr_text, source_language_hint):
+                    ocr_text = ""
             if not ocr_text:
                 ocr_text = await _vision_transcribe_image_text(image_b64)
             preview = ocr_text[:500] if ocr_text else f"[image:{filename}]"
@@ -1020,7 +1060,7 @@ async def upload_material(
             doc = fitz.open(stream=raw, filetype="pdf")
             page_count = len(doc)
             pages = [
-                {"page": i + 1, "text": _extract_pdf_page_text(doc[i], i + 1)}
+                {"page": i + 1, "text": _extract_pdf_page_text(doc[i], i + 1, source_language_hint)}
                 for i in range(page_count)
             ]
             preview = pages[0]["text"][:500] if pages else ""
@@ -1132,7 +1172,11 @@ async def translate_material(body: TranslateRequest) -> StreamingResponse:
         elif fp.suffix.lower() == ".pdf" and fp.exists():
             import fitz
             doc = fitz.open(str(fp))
-            pages = [{"page": i + 1, "text": doc[i].get_text()} for i in range(len(doc))]
+            _src_hint = material.get("source_language") or None
+            pages = [
+                {"page": i + 1, "text": _extract_pdf_page_text(doc[i], i + 1, _src_hint)}
+                for i in range(len(doc))
+            ]
         elif fp.exists() and fp.suffix.lower() not in (".jpg", ".jpeg", ".png", ".webp"):
             pages = [{"page": 1, "text": fp.read_text(encoding="utf-8")}]
 
@@ -1175,7 +1219,7 @@ async def translate_material(body: TranslateRequest) -> StreamingResponse:
                         "grade": grade,
                         "source_hash": source_hash,
                     },
-                    prompt_version="feature1-translation-v2",
+                    prompt_version="feature1-translation-v3",
                 )
                 persisted_cached = await generated_cache.get_text(cache_key, "material.translation")
                 if persisted_cached:
@@ -1188,6 +1232,19 @@ async def translate_material(body: TranslateRequest) -> StreamingResponse:
                 for pg in target_pages:
                     page_num = pg["page"]
                     content = pg.get("text", "")
+
+                    if mat_type == "pdf" and not content.strip():
+                        # Scanned page or legacy-font text: read the page image, then
+                        # translate the transcript so the school-term glossary still applies.
+                        page_b64 = await asyncio.to_thread(_pdf_page_image_b64, material["file_path"], page_num)
+                        if page_b64:
+                            reading = asyncio.create_task(_vision_transcribe_image_text(page_b64))
+                            while not reading.done():
+                                await asyncio.wait({reading}, timeout=8.0)
+                                if not reading.done():
+                                    yield ": keepalive\n\n"
+                            content = reading.result()
+                            pg["text"] = content
 
                     if mat_type == "image" and not content.strip():
                         # OCR returned nothing — fall back to vision model
@@ -1236,7 +1293,9 @@ async def translate_material(body: TranslateRequest) -> StreamingResponse:
                             continue
                         prompt = _TRANSLATE_PROMPT.format(
                             target_language=lang_name, grade_level=grade, age=age,
-                            source_language_hint=source_language_hint, content=content
+                            source_language_hint=source_language_hint
+                            + glossary_prompt_block(content, body.target_language),
+                            content=content,
                         )
                         page_buf = ""
                         gen = route_generate_with_fallback(
@@ -1344,6 +1403,7 @@ async def explain_material(body: ExplainRequest) -> StreamingResponse:
         language=lang_name,
         translated_text=translated_text[:4000],
     )
+    prompt += "\n" + glossary_prompt_block(await _original_material_text(body.material_id), body.language)
     source_hash = generated_cache.hash_text(translated_text)
     cache_key = generated_cache.make_cache_key(
         "material.explanation",
@@ -1503,6 +1563,8 @@ async def ask_question(body: AskRequest):
         context=context,
         question=body.question,
     )
+    original = await _original_material_text(body.material_id)
+    prompt += "\n" + glossary_prompt_block(f"{original}\n{body.question}", body.language)
     source_hash = generated_cache.hash_text(f"{context}\n\n{body.question}")
     cache_key = generated_cache.make_cache_key(
         "material.qa",
