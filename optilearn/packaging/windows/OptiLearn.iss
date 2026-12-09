@@ -42,8 +42,8 @@ LZMANumBlockThreads=4
 AppMutex=OptiLearn_SingleInstance_Mutex
 
 [Tasks]
-Name: "desktopicon"; Description: "Create a desktop shortcut"
-Name: "firewall"; Description: "Let student phones and tablets connect (adds a Windows Firewall rule; Windows will ask for permission)"
+Name: "desktopicon"; Description: "Add an OptiLearn icon to the desktop"; GroupDescription: "Shortcuts:"
+Name: "firewall"; Description: "Let student phones and tablets connect (adds a Windows Firewall rule; Windows will ask for permission)"; GroupDescription: "Classroom network:"
 
 [InstallDelete]
 ; Remove the previous version's program files before an upgrade. Classroom data
@@ -54,7 +54,10 @@ Type: filesandordirs; Name: "{app}\frontend"
 Type: filesandordirs; Name: "{app}\models"
 
 [Files]
-Source: "{#StageDir}\*"; Excludes: "\data\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#StageDir}\*"; Excludes: "\data\*,\models\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+; Model weights barely compress (about 13%) but are slow to decompress, so storing
+; them as-is makes the install much faster for a small increase in download size.
+Source: "{#StageDir}\models\*"; DestDir: "{app}\models"; Flags: ignoreversion recursesubdirs createallsubdirs nocompression
 Source: "{#StageDir}\data\fonts\*"; DestDir: "{app}\data\fonts"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#StageDir}\data\scripts\*"; DestDir: "{app}\data\scripts"; Flags: ignoreversion recursesubdirs createallsubdirs
 ; Starter curriculum and its search index. Teachers' uploads are added to the same

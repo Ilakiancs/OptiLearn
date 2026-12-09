@@ -93,6 +93,16 @@ assert os.path.isdir(faiss_store._resolve_model_ref(app.main.settings.EMBED_MODE
 if os.path.isdir(os.path.join("models", "tts")):
     assert os.path.isdir(local_model_path("facebook/mms-tts-tam")), "bundled voices not found"
 assert os.path.exists(app.main.settings.FAISS_INDEX_PATH), "curriculum index not built"
+# Run each bundled model once, so a missing file or a pruned dependency fails the build.
+import asyncio, numpy
+faiss_store.ensure_embed_model()
+assert faiss_store._embed_model is not None, "embedding model did not load"
+assert len(faiss_store._embed_model.encode(["hello"])[0]) > 0
+asr = asyncio.run(whisper_client._get_asr_pipeline())
+asr({"raw": numpy.zeros(16000, dtype=numpy.float32), "sampling_rate": 16000})
+if os.path.isdir(os.path.join("models", "tts")):
+    from app.services import tts_client
+    assert asyncio.run(tts_client.speak("vanakkam", "ta"))[:4] == b"RIFF", "Tamil voice did not speak"
 print("smoke test ok: python", sys.version.split()[0], "torch", torch.__version__)
 '''
 
@@ -157,9 +167,16 @@ def prune(python_dir: Path) -> None:
         for f in site.glob(pattern):
             freed += f.stat().st_size
             f.unlink()
+    # Packages' own test suites (scipy, sympy, sklearn, numpy, ...): about 3,700 files
+    # that only their developers run. Folders named "test" are left alone: some are
+    # real modules. Fewer files makes the install faster.
+    for tests in [p for p in site.rglob("tests") if p.is_dir()]:
+        if tests.exists():
+            freed += sum(f.stat().st_size for f in tests.rglob("*") if f.is_file())
+            shutil.rmtree(tests)
     for cache in python_dir.rglob("__pycache__"):
         shutil.rmtree(cache, ignore_errors=True)
-    print(f"   pruned {freed / 1e6:,.0f} MB of headers, import libraries and debug symbols")
+    print(f"   pruned {freed / 1e6:,.0f} MB of headers, import libraries, debug symbols and package tests")
 
 
 def build_frontend() -> None:
@@ -267,7 +284,7 @@ def main() -> None:
         python = install_python(fetch_python())
         step("Installing Python packages (takes a while the first time)")
         install_packages(python)
-        prune(python.parent)
+    prune(python.parent)  # safe to repeat
     run([python, "-c", IMGAUG_PATCH])  # safe to repeat
     if not args.skip_frontend:
         step("Building the frontend")
