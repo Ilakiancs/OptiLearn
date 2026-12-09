@@ -710,8 +710,6 @@ async def submit_answer(game_id: str, body: AnswerRequest) -> dict:
         raise HTTPException(status_code=404, detail="Game not found.")
     if game["phase"] != "quiz":
         raise HTTPException(status_code=400, detail="Game is not in quiz phase.")
-    if game["is_answer_revealed"]:
-        raise HTTPException(status_code=400, detail="Answer already revealed — too late.")
 
     # Verify participant belongs to this game
     conn = await _db()
@@ -723,13 +721,16 @@ async def submit_answer(game_id: str, body: AnswerRequest) -> dict:
         if not await cur.fetchone():
             raise HTTPException(status_code=403, detail="Participant not in this game.")
 
-        # Check for duplicate answer on this question
+        # A second tap, including after the last student auto-reveals the
+        # answer, should say the answer is already saved — not that they were late.
         cur = await conn.execute(
             "SELECT 1 FROM live_answers WHERE game_id = ? AND question_index = ? AND participant_id = ?",
             (game_id, game["current_question_index"], body.participant_id),
         )
         if await cur.fetchone():
-            raise HTTPException(status_code=400, detail="Already answered this question.")
+            raise HTTPException(status_code=400, detail="Your answer is saved.")
+        if game["is_answer_revealed"]:
+            raise HTTPException(status_code=400, detail="Answer already revealed — too late.")
 
         # Determine correctness and score
         questions = json.loads(game.get("questions_json") or "[]")
