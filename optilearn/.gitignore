@@ -15,10 +15,13 @@ __pycache__/
 
 # FAISS index
 *.index
+*.index.model.json
 data/curriculum_meta.json
 
 # Model weights
 models/*.gguf
+# Sinhala voice exported by scripts/export_sinhala_voice.py
+models/tts/
 
 # Frontend build artifacts
 frontend/dist/
@@ -35,3 +38,6 @@ frontend/package-lock.json
 # Claude Code
 .claude/
 data/bey_agents.json
+
+# Cached pages fetched by scripts/glossary/build_glossary.py
+scripts/glossary/.cache/

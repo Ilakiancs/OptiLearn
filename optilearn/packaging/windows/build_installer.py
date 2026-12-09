@@ -13,8 +13,10 @@ What it does, into packaging/windows/build/stage (the installed app folder):
   2. pip installs requirements.txt (+ paddleocr --no-deps and the imgaug NumPy 2
      patch, the same steps as scripts/setup.sh) into that Python.
   3. Builds the frontend and copies the app, launcher and data files.
-  4. Copies the Hugging Face models the app loads offline (Whisper, embeddings,
-     MMS voices) into stage/models and pre-builds the curriculum search index.
+  4. Copies the Hugging Face models the app loads offline (Whisper, the Sinhala and
+     Tamil Whisper fine-tunes as fp16, embeddings, MMS voices) into stage/models,
+     exports the Sinhala voice to ONNX (scripts/export_sinhala_voice.py, cached
+     after the first build) and pre-builds the curriculum search index.
   5. Smoke-tests the bundled Python, then compiles OptiLearn.iss with ISCC.
 
 The Ollama runtime and Gemma model are not bundled (several GB); desktop.py's
@@ -49,12 +51,33 @@ PYTHON_SHA256 = "9a4d936b6e4a476bb389c05dc4b09bdc5af438dc9324fc0f780a8060d144914
 TOKENIZER_FILES = ["*.json", "*.txt", "*.model", "sentencepiece*"]
 MODELS = [
     ("openai/whisper-tiny", "whisper/whisper-tiny", ["*.safetensors", *TOKENIZER_FILES]),
-    ("sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
-     "embeddings/paraphrase-multilingual-MiniLM-L12-v2",
-     ["*.safetensors", *TOKENIZER_FILES, "1_Pooling/*"]),
+    ("intfloat/multilingual-e5-small", "embeddings/multilingual-e5-small",
+     ["model.safetensors", *TOKENIZER_FILES, "1_Pooling/*"]),
 ]
+# Whisper small models fine-tuned for Sinhala and Tamil (config.WHISPER_LANGUAGE_MODELS),
+# saved as fp16 safetensors: about 485 MB each instead of 970 MB, same transcripts.
+LANGUAGE_SPEECH = [
+    ("SinhaSpeech/whisper-small-sinhala-run12-best", "whisper/whisper-small-sinhala-run12-best"),
+    ("vasista22/whisper-tamil-small", "whisper/whisper-tamil-small"),
+]
+SPEECH_FP16 = r'''
+import shutil, sys, torch
+from pathlib import Path
+from transformers import WhisperForConditionalGeneration
+folder = Path(sys.argv[1])
+tmp = folder.with_name(folder.name + ".fp16")
+shutil.rmtree(tmp, ignore_errors=True)
+WhisperForConditionalGeneration.from_pretrained(folder, dtype=torch.float16).save_pretrained(tmp)
+for old in [*folder.glob("*.safetensors"), *folder.glob("*.bin")]:
+    old.unlink()
+for new in tmp.iterdir():
+    shutil.move(str(new), folder / new.name)
+tmp.rmdir()
+'''
 # MMS text-to-speech voices that work without extra tools (see tts_client.LANG_ROUTING).
 VOICES = ["facebook/mms-tts-tam", "facebook/mms-tts-som", "facebook/mms-tts-ben"]
+# Sinhala voice exported to ONNX by scripts/export_sinhala_voice.py (config.SINHALA_VOICE).
+SINHALA_VOICE = "M1"  # clearest in testing; F2 is the clearest female voice
 
 APP_FILES = ["desktop.py", "OptiLearn.vbs", "OptiLearn.bat", "optilearn.ico", "requirements.txt"]
 APP_DIRS = ["app", "data/curriculum", "data/fonts", "data/scripts"]
@@ -100,9 +123,21 @@ assert faiss_store._embed_model is not None, "embedding model did not load"
 assert len(faiss_store._embed_model.encode(["hello"])[0]) > 0
 asr = asyncio.run(whisper_client._get_asr_pipeline())
 asr({"raw": numpy.zeros(16000, dtype=numpy.float32), "sampling_rate": 16000})
+for code in app.main.settings.WHISPER_LANGUAGE_MODELS:
+    path = whisper_client.language_model_path(code)
+    if path:  # left out with --no-language-speech
+        lang_asr = asyncio.run(whisper_client._get_language_pipeline(path))
+        lang_asr({"raw": numpy.zeros(16000, dtype=numpy.float32), "sampling_rate": 16000},
+                 generate_kwargs={"language": code, "task": "transcribe"})
+# PaddleOCR 2.7 crashed on paddle 3.x at the first image; run its detector once.
+from app.services import ocr_client
+ocr_client._get_ocr("en").ocr(numpy.full((64, 256, 3), 255, dtype=numpy.uint8), cls=True)
 if os.path.isdir(os.path.join("models", "tts")):
     from app.services import tts_client
     assert asyncio.run(tts_client.speak("vanakkam", "ta"))[:4] == b"RIFF", "Tamil voice did not speak"
+    from app.services import sinhala_voice
+    if sinhala_voice.voice_dir():
+        assert sinhala_voice.synthesize("ආයුබෝවන්.")[:4] == b"RIFF", "Sinhala voice did not speak"
 print("smoke test ok: python", sys.version.split()[0], "torch", torch.__version__)
 '''
 
@@ -208,8 +243,11 @@ def copy_app() -> None:
     shutil.copy2(APP_SRC.parent / "LICENSE", STAGE / "LICENSE.txt")
 
 
-def copy_models(python: Path, voices: bool) -> None:
+def copy_models(python: Path, voices: bool, language_speech: bool) -> None:
     jobs = [(repo, f"models/{folder}", patterns) for repo, folder, patterns in MODELS]
+    if language_speech:
+        jobs += [(repo, f"models/{folder}", ["*.safetensors", "pytorch_model.bin", *TOKENIZER_FILES])
+                 for repo, folder in LANGUAGE_SPEECH]
     if voices:
         jobs += [(repo, f"models/tts/{repo.split('/')[1]}", ["*.safetensors", *TOKENIZER_FILES])
                  for repo in VOICES]
@@ -226,13 +264,30 @@ def copy_models(python: Path, voices: bool) -> None:
         print(f"   {repo} -> {rel}")
         run([python, "-c", script, repo, dest, *patterns])
         shutil.rmtree(dest / ".cache", ignore_errors=True)
+        if (repo, rel.removeprefix("models/")) in LANGUAGE_SPEECH:
+            run([python, "-c", SPEECH_FP16, dest])
+
+
+def export_sinhala_voice(voices: bool) -> None:
+    """Export the Sinhala voice once into the build cache, then copy it to the stage."""
+    if not voices:
+        return
+    name = f"sinhala-dialog-{SINHALA_VOICE.lower()}"
+    cached = CACHE / "voices" / name
+    if not (cached / "model.onnx").exists():
+        # Coqui TTS lives in its own environment under the cache; it is not shipped.
+        run([sys.executable, APP_SRC / "scripts" / "export_sinhala_voice.py", "--voice", SINHALA_VOICE,
+             "--out", CACHE / "voices", "--work", CACHE / "voice-export"])
+    dest = STAGE / "models" / "tts" / name
+    shutil.rmtree(dest, ignore_errors=True)
+    shutil.copytree(cached, dest)
 
 
 def build_index(python: Path) -> None:
     env = {
         **os.environ,
         "ENV_FILE": str(BUILD / "no.env"),
-        "EMBED_MODEL": str(STAGE / "models" / "embeddings" / "paraphrase-multilingual-MiniLM-L12-v2"),
+        "EMBED_MODEL": str(STAGE / "models" / "embeddings" / "multilingual-e5-small"),
         "HF_HUB_OFFLINE": "1",
         "PYTHONUTF8": "1",
     }
@@ -271,7 +326,10 @@ def main() -> None:
     ap.add_argument("--iscc", help="path to ISCC.exe")
     ap.add_argument("--reuse-python", action="store_true",
                     help="keep build/stage/python from the last build (skips the long pip install)")
-    ap.add_argument("--no-voices", action="store_true", help="leave out the MMS voices (about 400 MB)")
+    ap.add_argument("--no-voices", action="store_true",
+                    help="leave out the MMS and Sinhala voices (about 520 MB)")
+    ap.add_argument("--no-language-speech", action="store_true",
+                    help="leave out the Sinhala and Tamil speech recognition models (about 970 MB)")
     ap.add_argument("--skip-frontend", action="store_true", help="use the existing frontend/dist")
     ap.add_argument("--stage-only", action="store_true", help="prepare build/stage but do not run ISCC")
     args = ap.parse_args()
@@ -292,7 +350,8 @@ def main() -> None:
     step("Copying the app")
     copy_app()
     step("Copying offline models")
-    copy_models(python, voices=not args.no_voices)
+    copy_models(python, voices=not args.no_voices, language_speech=not args.no_language_speech)
+    export_sinhala_voice(voices=not args.no_voices)
     step("Building the curriculum search index")
     build_index(python)
     step("Smoke test")

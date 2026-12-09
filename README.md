@@ -34,6 +34,7 @@ Opti5 Labs
 - [Project Structure](#project-structure)
 - [API Reference](#api-reference)
 - [Adding Curriculum](#adding-curriculum)
+- [Sinhala and Tamil](#sinhala-and-tamil)
 - [Building the Windows Installer](#building-the-windows-installer)
 - [Model Fine-Tuning](#model-fine-tuning)
 - [Troubleshooting](#troubleshooting)
@@ -96,7 +97,8 @@ The AI knows each student by name, tracks what they've mastered, speaks their la
 | **AI Tutor Chat** | Conversational tutor in the student's language; knows the student's name, grade, and mastery history |
 | **Translate & Learn** | Upload a PDF, photo, or text and get a translation plus a grade-level explanation in the student's language |
 | **Adaptive Quizzes** | Quizzes generated at the student's level; mastery per topic is the average of their quiz scores |
-| **Text-to-Speech** | Offline voices for Tamil, Somali and Bengali (MMS-TTS); other languages use the device's built-in browser voice |
+| **Text-to-Speech** | Offline voices for Sinhala, Tamil, Somali and Bengali, with numbers and fractions read as Sinhala or Tamil words; other languages use the device's built-in browser voice |
+| **Sri Lankan School Terms** | Sinhala and Tamil translations use the standard subject terms from the Department of Official Languages glossaries (for example ප්‍රභාසංශ්ලේෂණය and ஒளித்தொகுப்பு for photosynthesis) |
 | **Multilingual PDFs** | Download explanations as PDFs rendered correctly for Arabic (RTL), Devanagari, Tamil, Ethiopic and more |
 | **AI Voice Avatar** | Beyond Presence voice chat for students who prefer speaking over typing (online, optional, needs a key) |
 | **Installable PWA** | Can be added to an Android or iOS home screen; the UI is cached for fast reloads |
@@ -107,7 +109,7 @@ The AI knows each student by name, tracks what they've mastered, speaks their la
 ### For Teachers
 | Feature | What it does |
 |---------|-------------|
-| **Live Class Mode** | Teacher speaks, Whisper transcribes on the laptop, and the AI translates into every student's language |
+| **Live Class Mode** | Teacher speaks, Whisper transcribes on the laptop (Sinhala and Tamil lessons use Whisper models trained for those languages), and the AI translates into every student's language |
 | **Mastery Heatmap** | Colour-coded grid of every student and every topic at a glance |
 | **Automatic Alerts** | Flags students who are inactive, stuck, or declining |
 | **Quiz Builder** | Create and assign quizzes; the AI can generate questions from the curriculum |
@@ -194,7 +196,7 @@ graph TD
         subgraph SERVICES["Core Services"]
             MC["model_client.py\nAI Router"]
             SCHED["model_scheduler.py\nPriority Lanes"]
-            FAISS["faiss_store.py\nFAISS index\n(MiniLM-L12 embeddings)"]
+            FAISS["faiss_store.py\nFAISS index\n(multilingual-e5-small)"]
             DB["db.py\nSQLite · aiosqlite"]
             TTS["tts_client.py\nMMS-TTS"]
             ASR["whisper_client.py\nWhisper (transformers)"]
@@ -254,7 +256,7 @@ graph TD
         SQLITE[("SQLite DB\nstudents · sessions · messages\nmastery · quiz_results\nteachers · cache · materials")]
         FAISS_IDX[("FAISS Index\ncurriculum.index\ncurriculum_meta.json")]
         CURRICULUM[("curriculum/\nplain-text passages")]
-        MODELS[("models/ or Hugging Face cache\nWhisper · embeddings · MMS voices")]
+        MODELS[("models/ or Hugging Face cache\nWhisper · embeddings · voices")]
         PADDLE[("~/.paddleocr/\nPaddleOCR model cache")]
         FONTS[("data/fonts/\nNoto TTFs\nArabic · Sinhala · Tamil\nAmharic · Devanagari · Bengali\nMyanmar · Thai")]
         SSL_CERT[("data/ssl/\ncert.pem · key.pem")]
@@ -371,6 +373,9 @@ cd OptiLearn/optilearn
 chmod +x scripts/setup.sh scripts/start.sh
 ./scripts/setup.sh
 
+# Offline speech recognition, voices and search models (about 3.5 GB, once)
+.venv/bin/python scripts/download_models.py
+
 # Build the frontend
 cd frontend && npm install && npm run build && cd ..
 
@@ -389,6 +394,7 @@ cd OptiLearn\optilearn
 
 py -3.11 -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
+.venv\Scripts\python scripts\download_models.py   # offline speech, voices and search models
 ollama pull gemma4:e2b
 
 cd frontend; npm install; npm run build; cd ..
@@ -509,8 +515,9 @@ Config lives in `optilearn/.env` (created from `.env.example` during setup). The
 | `OLLAMA_TUTOR_MODEL` | `gemma4:e2b` | Model for student tutor chat |
 | `OLLAMA_MODEL_FAST` | `gemma4:e2b` | Model for most other routes |
 | `OLLAMA_MODEL_DEEP` | `gemma4:e4b` | Model for heavier reasoning (optional) |
-| `WHISPER_HF_MODEL` | `openai/whisper-tiny` | Speech recognition model for live class |
-| `EMBED_MODEL` | `paraphrase-multilingual-MiniLM-L12-v2` | Embedding model for curriculum search |
+| `WHISPER_HF_MODEL` | `openai/whisper-tiny` | Speech recognition model for live class (Sinhala and Tamil lessons use their own models) |
+| `SINHALA_VOICE` | `sinhala-dialog-m1` | Sinhala read-aloud voice folder under `models/tts` (see Sinhala and Tamil below) |
+| `EMBED_MODEL` | `intfloat/multilingual-e5-small` | Embedding model for curriculum search. Changing it re-indexes the stored passages on the next start |
 | `HF_LOCAL_FILES_ONLY` | `true` | Never contact Hugging Face at runtime; load models from disk |
 | `DB_PATH` | `./data/optilearn.db` | SQLite database |
 | `FAISS_INDEX_PATH` | `./data/curriculum.index` | Curriculum vector index |
@@ -534,19 +541,26 @@ OptiLearn/
 │   │   ├── api/routes/            ← One file per area (chat, teacher, students, …)
 │   │   ├── core/
 │   │   │   ├── config.py          ← All settings via pydantic-settings + .env
+│   │   │   ├── glossary.py        ← Sinhala and Tamil school terms for prompts and checks
+│   │   │   ├── glossary/          ← school_terms.json (built from the official glossaries)
 │   │   │   └── prompts.py         ← Trauma-aware system prompts
 │   │   └── services/
 │   │       ├── model_client.py    ← AI router: Ollama or the cloud model
 │   │       ├── db.py              ← SQLite + async helpers
 │   │       ├── faiss_store.py     ← Curriculum vector search
 │   │       ├── whisper_client.py  ← Live class speech recognition
-│   │       └── tts_client.py      ← MMS text-to-speech
+│   │       ├── ocr_client.py      ← Reading text from photos
+│   │       ├── tts_client.py      ← Text-to-speech (MMS voices)
+│   │       └── sinhala_voice.py   ← Sinhala text-to-speech (ONNX)
 │   ├── frontend/                  ← React SPA (Vite + PWA)
 │   ├── data/curriculum/           ← Add .txt lesson files here
 │   ├── desktop.py                 ← Desktop window + first-launch setup (used by the Windows app)
 │   ├── OptiLearn.vbs              ← Starts desktop.py without a console window
 │   ├── packaging/windows/         ← Windows installer build (build_installer.py, OptiLearn.iss)
 │   ├── scripts/
+│   │   ├── download_models.py     ← Offline models for running from source
+│   │   ├── export_sinhala_voice.py ← Builds the Sinhala voice for models/tts
+│   │   ├── glossary/              ← Builds school_terms.json; review.csv for reviewers
 │   │   ├── setup.sh               ← One-shot developer setup
 │   │   ├── start.sh               ← Start server + first-run teacher setup
 │   │   ├── stop.sh                ← Stop server
@@ -638,6 +652,24 @@ Rebuilding replaces the index, so material uploaded through the dashboard will n
 
 ---
 
+## Sinhala and Tamil
+
+Every feature works in Sinhala and Tamil. These pieces make that reliable offline:
+
+| Area | How it works | Source |
+|---|---|---|
+| School terms | Translations, explanations, quizzes and the tutor are given the standard Sinhala and Tamil terms for the subject words in the text. A live class or lesson-notes translation that leaves them out is retried once | [Department of Official Languages glossaries](https://www.languagesdept.gov.lk/) |
+| Live class speech | Sinhala lessons use a Whisper small model fine-tuned for Sinhala (15.5% word error on unseen speakers); Tamil lessons use one fine-tuned for Tamil. Other languages use Whisper tiny | [SinhaSpeech](https://huggingface.co/SinhaSpeech/whisper-small-sinhala-run12-best) (University of Moratuwa, Apache-2.0), [vasista22](https://huggingface.co/vasista22/whisper-tamil-small) (IIT Madras SPRING Lab, Apache-2.0) |
+| Read-aloud | Sinhala uses a voice recorded and trained in Sri Lanka, run with ONNX Runtime. Tamil uses MMS. Numbers and fractions are spoken as words | [Dialog Axiata and the Dialog - University of Moratuwa Research Lab](https://huggingface.co/dialoglk) (MPL-2.0), [MMS](https://huggingface.co/facebook/mms-tts-tam) |
+| Curriculum search | A Sinhala or Tamil question finds the matching English lesson: the search model was trained on both languages | [multilingual-e5-small](https://huggingface.co/intfloat/multilingual-e5-small) (MIT) |
+| Photos and PDFs | PaddleOCR has no Sinhala model, so Sinhala photos, unclear OCR results and PDFs typed in legacy FM or Bamini fonts are read by the vision model instead of returning garbled text | |
+
+**Reviewing the school terms.** `optilearn/scripts/glossary/build_glossary.py` looks up each English term in `school_terms_en.txt` in the official glossaries and keeps the Sinhala and Tamil terms most of them agree on. Nothing is machine-translated. It writes `app/core/glossary/school_terms.json` for the app and `scripts/glossary/review.csv` for reviewers. The CSV shows how many glossaries agree, the other options, and which glossaries each term came from. Terms marked "check meaning" came from a related glossary (for example Surveying for "angle") because the subject's own glossary lacked them. The app does not use these until a reviewer confirms them, since a term from another field can carry another meaning. To apply corrections, save the reviewed terms as `app/core/glossary/school_terms_reviewed.json` (same format as `school_terms.json`, with `"reviewed": true`). Entries there override the built ones and can add new terms. The number words in `app/services/number_words.py` should be checked the same way.
+
+**Changing the Sinhala voice.** Four voices are published: F1, F2 (female), M1 and M2 (male). M1 was the easiest to understand in our tests, measured by transcribing its speech back to text. To use another, run `python scripts/export_sinhala_voice.py --voice F2` and set `SINHALA_VOICE=sinhala-dialog-f2` in `.env`.
+
+---
+
 ## Building the Windows Installer
 
 Everything is in `optilearn/packaging/windows/`. On a Windows machine with Python 3.9+, Node.js (pnpm or npm) and [Inno Setup 6](https://jrsoftware.org/isinfo.php):
@@ -651,7 +683,7 @@ The script:
 
 1. Downloads a standalone Python 3.11 (pinned by SHA-256) and installs `requirements.txt` into it. A normal venv can't be shipped because it points back at the build machine's Python.
 2. Builds the frontend and copies the app.
-3. Bundles the Whisper, embedding and MMS voice models into `models/`, so the app works offline from first launch.
+3. Bundles the Whisper models (including the Sinhala and Tamil ones, saved at half precision), the embedding model, the MMS voices and the Sinhala voice into `models/`, so the app works offline from first launch. The Sinhala voice is exported once with Coqui TTS in a separate environment under `build/cache`; Coqui is not shipped. `--no-language-speech` and `--no-voices` leave these out to make a smaller installer.
 4. Pre-builds the curriculum search index and runs a smoke test with the bundled Python.
 5. Compiles `OptiLearn.iss` into `packaging/windows/dist/OptiLearn-Setup-<version>.exe`.
 
@@ -709,7 +741,7 @@ Re-run `npm run build` inside `optilearn/frontend/`, then restart the server.
 `lsof -ti:8000 | xargs kill` (Linux/macOS) or `netstat -ano | findstr :8000` then `taskkill /PID <pid> /F` (Windows).
 
 **No spoken audio for a language**
-Offline voices are included for Tamil, Somali and Bengali. Other languages use the browser's own text-to-speech voice, which depends on the voices installed on the student's device.
+Offline voices are included for Sinhala, Tamil, Somali and Bengali. Other languages use the browser's own text-to-speech voice, which depends on the voices installed on the student's device. From source, run `python scripts/download_models.py` once to get the offline voices.
 
 ---
 
@@ -734,7 +766,11 @@ Offline voices are included for Tamil, Somali and Bengali. Other languages use t
 - [SQLite](https://sqlite.org): database
 - [FAISS](https://github.com/facebookresearch/faiss): curriculum vector search
 - [Whisper](https://huggingface.co/openai/whisper-tiny): live class speech recognition
-- [MMS-TTS](https://huggingface.co/facebook/mms-tts): offline text-to-speech
+- [SinhaSpeech](https://huggingface.co/SinhaSpeech/whisper-small-sinhala-run12-best) (University of Moratuwa) and [vasista22/whisper-tamil-small](https://huggingface.co/vasista22/whisper-tamil-small) (IIT Madras SPRING Lab): Sinhala and Tamil speech recognition
+- [SinhalaVITS voices](https://huggingface.co/dialoglk) (Dialog Axiata and the Dialog - University of Moratuwa Research Lab, MPL-2.0): Sinhala text-to-speech
+- [MMS-TTS](https://huggingface.co/facebook/mms-tts): offline text-to-speech for Tamil, Somali and Bengali (CC-BY-NC 4.0)
+- [Department of Official Languages, Sri Lanka](https://www.languagesdept.gov.lk/): glossaries of technical terms for Sinhala and Tamil
+- [ONNX Runtime](https://onnxruntime.ai): runs the Sinhala voice
 - [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR): reading text from photos
 - [pywebview](https://pywebview.flowrl.com) + [Inno Setup](https://jrsoftware.org/isinfo.php): Windows desktop app and installer
 - [Unsloth](https://github.com/unslothai/unsloth): fine-tuning pipeline
