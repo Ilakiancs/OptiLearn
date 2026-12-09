@@ -2,7 +2,7 @@
 
 > **Offline, AI-powered learning system for the 100 million refugee and struggling students worldwide**
 
-A teacher in a refugee camp opens a laptop. Every phone and tablet in the room connects to an AI tutor that speaks each student's own language, turns a photo of a textbook page into an explanation, and quizzes every student at their level. When the teacher talks, students read a live translation on their own screen. No internet. No cloud account. No subscription. No IT department.
+A teacher in a refugee camp, or in a crowded rural school in Sri Lanka, opens a laptop. Every phone and tablet in the room connects to an AI tutor that speaks each student's own language, turns a photo of a textbook page into an explanation, and quizzes every student at their level. When the teacher talks, students read a live translation on their own screen. No internet. No cloud account. No subscription. No IT department.
 
 That's OptiLearn.
 
@@ -46,6 +46,8 @@ Opti5 Labs
 ## The Problem
 
 **100 million children** in conflict zones, refugee camps, and rural communities are out of school or learning in under-resourced classrooms with one teacher per 60+ students and no internet access.
+
+The same gaps exist in many Sri Lankan classrooms, especially in rural and estate schools: large classes, too few teachers, unreliable internet, and students who learn best in Sinhala or Tamil. OptiLearn is built for both settings. Sinhala and Tamil sit at the top of every language list, and everything runs on the teacher's laptop with no internet.
 
 Commercial ed-tech (Khan Academy, Duolingo, Google Classroom) requires cloud connectivity, device accounts, and reliable bandwidth. That excludes the students who need help most.
 

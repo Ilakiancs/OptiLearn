@@ -63,7 +63,8 @@ _TEACHER_SYSTEM_PROMPT = """\
 You are OptiLearn Assistant, the helper in the OptiLearn teacher dashboard. You help \
 teachers use OptiLearn and answer questions about teaching and their classroom.
 
-OptiLearn is an offline multilingual learning platform for classrooms in Sri Lanka, \
+OptiLearn is an offline multilingual learning platform for refugee classrooms and \
+struggling classrooms in Sri Lanka, \
 powered by Google Gemma 4. It runs on the teacher's laptop, which acts as a WiFi \
 hotspot; students join from any browser, with no internet needed.
 
@@ -169,7 +170,7 @@ async def teacher_report(
             f"Use plain text for formulas; never output raw LaTeX such as $...$ or \\text{{}}."
         )
         summary_prompt = (
-            f"Write 3 warm, encouraging sentences in {master_lang_label} summarising a classroom's "
+            f"Write 3 warm, encouraging sentences in {master_lang_label} summarising a refugee or Sri Lankan classroom's "
             f"weekly progress for their teacher. "
             f"Class: {total} students, {alert_count} need attention, {avg_mastery:.0%} average mastery. "
             f"Highlight what is positive and give one gentle actionable suggestion. "
@@ -362,7 +363,7 @@ h1{{font-size:17pt;margin:0 0 3pt;}}
   <div class="metric"><div class="metric-val" style="color:{mastery_avg_color}">{avg_mastery:.0%}</div><div class="metric-lbl">Class Avg Mastery</div></div>
 </div>
 {student_rows}
-<div class="footer">OptiLearn &nbsp;|&nbsp; Gemma 4 Good Hackathon 2026 &nbsp;|&nbsp; Opti5 Labs</div>
+<div class="footer">OptiLearn &nbsp;|&nbsp; Opti5 Labs</div>
 </body>
 </html>"""
 
@@ -559,7 +560,7 @@ h1{{font-size:17pt;margin:0 0 3pt;}}
     # Footer
     story.append(Spacer(1, 10))
     story.append(Paragraph(
-        "OptiLearn &nbsp;|&nbsp; Gemma 4 Good Hackathon 2026 &nbsp;|&nbsp; Opti5 Labs",
+        "OptiLearn &nbsp;|&nbsp; Opti5 Labs",
         ParagraphStyle("footer", fontName=body_font, fontSize=7.5, textColor=TEXT_MUTED, alignment=1,
                        borderPad=0, borderWidth=0.5, borderColor=BORDER, spaceBefore=6),
     ))
