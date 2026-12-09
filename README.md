@@ -1,8 +1,8 @@
 # OptiLearn
 
-> **Offline, AI-powered learning system for the 100 million refugee and struggling students worldwide**
+> **Offline-First, Multilingual, and Adaptive LMS for the 100 million refugee and struggling students in Sri Lanka and around the world.**
 
-A teacher in a refugee camp, or in a crowded rural school in Sri Lanka, opens a laptop. Every phone and tablet in the room connects to an AI tutor that speaks each student's own language, turns a photo of a textbook page into an explanation, and quizzes every student at their level. When the teacher talks, students read a live translation on their own screen. No internet. No cloud account. No subscription. No IT department.
+A teacher in a crowded rural school in Sri Lanka, or in a refugee camp, opens a laptop. Every phone and tablet in the room connects to an AI tutor that speaks each student's own language, turns a file in any language into an explanation, and quizzes every student at their level. When the teacher talks, students read a live translation on their own screen supporting 100+ languages. No internet. No cloud account. No subscription. No IT department.
 
 That's OptiLearn.
 
