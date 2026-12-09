@@ -18,12 +18,14 @@ from loguru import logger
 
 from app.core.config import settings
 from app.core.hf_models import local_model_path
+from app.services import sinhala_voice
+from app.services.number_words import spell_numbers
 
 logger.info("TTS client initialised")
 logger.info("Piper binary: {}", settings.PIPER_BINARY)
 logger.info("Voices dir: {}", settings.VOICES_DIR)
 logger.info("MMS languages with native voice: ta, so, bn (am/ur need uroman)")
-logger.info("Languages using English piper fallback: si, ti, am, ur (unless uroman installed)")
+logger.info("Sinhala uses the Dialog/UoM Sinhala voice when installed (models/tts)")
 
 # (engine, voice_name_or_model_id)
 VOICE_MAP: dict[str, tuple[str, str]] = {
@@ -46,7 +48,7 @@ VOICE_MAP: dict[str, tuple[str, str]] = {
     "so": ("mms", "facebook/mms-tts-som"),  # Somali - works, Latin script
     "bn": ("mms", "facebook/mms-tts-ben"),  # Bengali - works
     "am": ("mms", "facebook/mms-tts-amh"),  # Amharic - needs uroman check
-    "si": ("piper", "en_US-lessac-medium"),  # Sinhala - no MMS model exists
+    "si": ("sinhala", settings.SINHALA_VOICE),  # Dialog/UoM Sinhala VITS (sinhala_voice.py)
     "ti": ("piper", "en_US-lessac-medium"),  # Tigrinya - no MMS model exists
     "ur": ("mms", "facebook/mms-tts-urd-script_arabic"),  # Urdu - needs uroman check
 }
@@ -91,6 +93,8 @@ def get_tts_status() -> dict:
         "mms_models": mms_models,
         "mms_loaded": sorted(_mms_cache.keys()),
         "mms_unavailable": sorted(_mms_unavailable),
+        "sinhala_voice": str(sinhala_voice.voice_dir() or ""),
+        "sinhala_voice_ready": sinhala_voice.available(),
     }
 
 
@@ -170,6 +174,8 @@ def _mms_synthesise(text: str, model_id: str) -> bytes:
         return b""
 
     tokenizer, model = result
+    if model_id == "facebook/mms-tts-tam":
+        text = spell_numbers(text, "ta")  # the Tamil voice has no token for 8
     try:
         inputs = tokenizer(text, return_tensors="pt")
         with torch.no_grad():
@@ -196,6 +202,39 @@ async def _mms_speak(text: str, model_id: str) -> bytes:
         logger.info("MMS unavailable for {} - using English piper fallback", model_id)
         return await _piper_speak(text, "en_US-lessac-medium")
     return result
+
+
+# Sinhala
+async def _sinhala_speak(text: str) -> bytes:
+    """Whole text with the Sinhala voice; b"" when it is not installed.
+
+    Reading Sinhala with the English voice only produced noise, so an empty result is
+    returned instead and the browser's own Sinhala voice is used where there is one.
+    """
+    if not sinhala_voice.available():
+        return b""
+    loop = asyncio.get_event_loop()
+    parts = await asyncio.gather(*[
+        loop.run_in_executor(_executor, sinhala_voice.synthesize, s) for s in split_sentences(text)
+    ])
+    return _join_wavs([p for p in parts if p])
+
+
+def _join_wavs(wavs: list[bytes]) -> bytes:
+    """Concatenate WAVs that share one format, with a short pause between them."""
+    if len(wavs) <= 1:
+        return wavs[0] if wavs else b""
+    frames, params = [], None
+    for data in wavs:
+        with wave.open(io.BytesIO(data), "rb") as wf:
+            params = params or wf.getparams()
+            frames.append(wf.readframes(wf.getnframes()))
+    pause = b"\x00\x00" * int(params.framerate * 0.25)
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as out:
+        out.setparams(params)
+        out.writeframes(pause.join(frames))
+    return buf.getvalue()
 
 
 # Piper
@@ -231,6 +270,8 @@ async def speak(text: str, language: str) -> bytes:
     """Single-shot synthesis: returns full WAV bytes."""
     engine, voice_or_model = VOICE_MAP.get(language, ("piper", "en_US-lessac-medium"))
     try:
+        if engine == "sinhala":
+            return await _sinhala_speak(text)
         if engine == "piper":
             return await _piper_speak(text, voice_or_model)
         return await _mms_speak(text, voice_or_model)
@@ -251,6 +292,19 @@ async def speak_sentences(text: str, language: str) -> AsyncGenerator[bytes, Non
         return
 
     loop = asyncio.get_event_loop()
+
+    if engine == "sinhala":
+        if not sinhala_voice.available():
+            return  # empty stream: the browser reads it with its own Sinhala voice if it has one
+        futures = [loop.run_in_executor(_executor, sinhala_voice.synthesize, s) for s in sentences]
+        for fut in futures:
+            try:
+                wav = await fut
+                if wav:
+                    yield wav
+            except Exception as e:
+                logger.error("Sinhala voice error: {}", e)
+        return
 
     if engine == "piper":
         voice_path = Path(settings.VOICES_DIR) / f"{voice_or_model}.onnx"
