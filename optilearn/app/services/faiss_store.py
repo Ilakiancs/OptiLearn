@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import threading
 from typing import Any
 
@@ -51,6 +52,72 @@ def _resolve_model_ref(model_ref: str, group: str) -> str:
         if os.path.exists(candidate):
             return candidate
     return local_model_path(model_ref)
+
+
+# Index format: 2 = normalised vectors with the model's query/passage prefixes.
+_INDEX_FORMAT = 2
+
+
+def _model_name() -> str:
+    """The embedding model's own name, the same for a Hub id and a bundled folder."""
+    return os.path.basename(settings.EMBED_MODEL.rstrip("/\\"))
+
+
+def _prefix(kind: str) -> str:
+    # E5 models were trained with these prefixes and retrieve worse without them.
+    if re.search(r"(^|[-_])e5([-_]|$)", _model_name().lower()):
+        return "query: " if kind == "query" else "passage: "
+    return ""
+
+
+def encode(model: Any, texts: list[str], kind: str) -> np.ndarray:
+    """Embed queries (kind="query") or passages (kind="passage") for the index."""
+    prefix = _prefix(kind)
+    vectors = model.encode([prefix + t for t in texts], convert_to_numpy=True,
+                           normalize_embeddings=True, batch_size=32)
+    return np.asarray(vectors, dtype=np.float32)
+
+
+def _marker_path() -> str:
+    return settings.FAISS_INDEX_PATH + ".model.json"
+
+
+def index_signature() -> dict:
+    return {"model": _model_name(), "format": _INDEX_FORMAT}
+
+
+def write_index_marker() -> None:
+    with open(_marker_path(), "w", encoding="utf-8") as fh:
+        json.dump(index_signature(), fh)
+
+
+def _index_is_current() -> bool:
+    try:
+        with open(_marker_path(), encoding="utf-8") as fh:
+            return json.load(fh) == index_signature()
+    except (OSError, ValueError):
+        return False  # built before the marker existed, by the old default model
+
+
+def _reembed_all() -> None:
+    """Rebuild the vectors from the stored passage texts after the model changed.
+
+    The metadata keeps every passage's text, including teacher uploads, so nothing
+    has to be uploaded again. Caller holds _store_lock.
+    """
+    global _index  # noqa: PLW0603
+    import faiss
+
+    texts = [m.get("text", "") for m in (_meta or [])]
+    logger.info("Embedding model changed to {}: re-indexing {} passages", _model_name(), len(texts))
+    vectors = encode(_embed_model, texts, "passage") if texts else np.zeros((0, 1), dtype=np.float32)
+    index = faiss.IndexFlatL2(vectors.shape[1] if texts else _embed_model.get_sentence_embedding_dimension())
+    if texts:
+        index.add(vectors)
+    faiss.write_index(index, settings.FAISS_INDEX_PATH)
+    write_index_marker()
+    _index = index
+    logger.info("Re-indexing done.")
 
 
 def _load_embed_model() -> Any | None:
@@ -171,6 +238,13 @@ def _load() -> bool:
         if _embed_model is None:
             return False
 
+        if not _index_is_current():
+            try:
+                _reembed_all()
+            except Exception as exc:
+                logger.error("Re-indexing for the new embedding model failed: {}", exc)
+                _index = None
+                return False
         return True
 
 
@@ -200,9 +274,7 @@ def query(topic: str, grade_level: int, k: int = 3) -> list[dict[str, Any]]:
     if _index is None or _meta is None or _embed_model is None:
         return []
 
-    query_vec: np.ndarray = _embed_model.encode(
-        [topic], convert_to_numpy=True
-    ).astype(np.float32)
+    query_vec = encode(_embed_model, [topic], "query")
 
     distances, indices = _index.search(query_vec, k)
 
@@ -240,6 +312,10 @@ def ensure_embed_model() -> None:
             logger.info("Embedding model warmup inference done.")
         except Exception as exc:
             logger.warning("Embedding warmup inference failed: {}", exc)
+        # Load the index now, so a re-index after a model change happens at startup
+        # rather than during a student's first question.
+        if os.path.exists(settings.FAISS_INDEX_PATH):
+            _load()
 
 
 def add_passages(passages: list[dict]) -> int:
@@ -263,9 +339,13 @@ def add_passages(passages: list[dict]) -> int:
             logger.warning("Skipping FAISS indexing because the embedding model is unavailable.")
             return 0
 
+    # Load the saved index first. Without this, an upload made before any search
+    # started a new empty index and saved it over the curriculum index on disk.
+    if _index is None and os.path.exists(settings.FAISS_INDEX_PATH):
+        _load()
+
     texts = [p["text"] for p in passages]
-    import numpy as np
-    embeddings = _embed_model.encode(texts, convert_to_numpy=True).astype(np.float32)
+    embeddings = encode(_embed_model, texts, "passage")
 
     with _store_lock:
         if _index is None:
@@ -299,6 +379,7 @@ def add_passages(passages: list[dict]) -> int:
             _json.dump(_meta, tmp, ensure_ascii=False)
             tmp_path = tmp.name
         _os.replace(tmp_path, settings.FAISS_META_PATH)
+        write_index_marker()
 
         logger.info("add_passages: added {} passages, index total={}", len(passages), _index.ntotal)
         return len(passages)
