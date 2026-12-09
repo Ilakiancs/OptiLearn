@@ -663,6 +663,17 @@ async def teacher_chat(
 
 # ── Schedule CRUD ──────────────────────────────────────────────
 
+def _require_class_ends_after_start(start_datetime: str, end_datetime: str) -> None:
+    """A class that ends before it starts cannot be saved."""
+    try:
+        start = datetime.fromisoformat(start_datetime)
+        end = datetime.fromisoformat(end_datetime)
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=422, detail="Use a valid start and end time.")
+    if end <= start:
+        raise HTTPException(status_code=422, detail="The class must end after it starts.")
+
+
 @router.get("/schedule")
 async def list_schedule(_: dict = Depends(get_current_teacher)) -> list[dict]:
     """Return all scheduled classes ordered by start_datetime."""
@@ -675,6 +686,7 @@ async def create_schedule(
     current_teacher: dict = Depends(get_current_teacher),
 ) -> dict:
     """Create a scheduled class."""
+    _require_class_ends_after_start(body.start_datetime, body.end_datetime)
     return await db.create_scheduled_class(
         title=body.title,
         subject=body.subject,
@@ -693,6 +705,14 @@ async def update_schedule(
 ) -> dict:
     """Update an existing scheduled class."""
     updates = {k: v for k, v in body.model_dump().items() if v is not None}
+    if "start_datetime" in updates or "end_datetime" in updates:
+        existing = await db.get_scheduled_class(class_id)
+        if existing is None:
+            raise HTTPException(status_code=404, detail="Scheduled class not found.")
+        _require_class_ends_after_start(
+            updates.get("start_datetime", existing["start_datetime"]),
+            updates.get("end_datetime", existing["end_datetime"]),
+        )
     result = await db.update_scheduled_class(class_id, **updates)
     if result is None:
         raise HTTPException(status_code=404, detail="Scheduled class not found.")

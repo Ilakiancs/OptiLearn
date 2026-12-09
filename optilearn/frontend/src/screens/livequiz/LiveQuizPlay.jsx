@@ -83,6 +83,7 @@ export default function LiveQuizPlay() {
   const [currentQIndex, setCurrentQIndex] = useState(0)
   const [isKicked, setIsKicked] = useState(false)
   const timerRef = useRef(null)
+  const answeringRef = useRef(false)
 
   // Restore participant from sessionStorage and fetch initial game state
   useEffect(() => {
@@ -142,6 +143,7 @@ export default function LiveQuizPlay() {
 
       // Detect question change — reset answered state
       if (newQIndex !== currentQIndex) {
+        answeringRef.current = false
         setAnswered(false)
         setMyAnswer(null)
         setTimeLeft(20)
@@ -208,7 +210,8 @@ export default function LiveQuizPlay() {
   }, [participant, gameId])
 
   const handleAnswer = useCallback(async (choiceIndex) => {
-    if (answered || answerRevealed || !participant) return
+    if (answered || answerRevealed || !participant || answeringRef.current) return
+    answeringRef.current = true
     setAnswered(true)
     setMyAnswer(choiceIndex)
     clearInterval(timerRef.current)
@@ -220,6 +223,11 @@ export default function LiveQuizPlay() {
         await finalizeParticipation()
       }
     } catch (err) {
+      // A second tap after the answer was stored is not a failure.
+      if (String(err?.message || '').includes('Your answer is saved')) return
+      answeringRef.current = false
+      setAnswered(false)
+      setMyAnswer(null)
       console.error('Answer submit issue:', err)
     }
   }, [answered, answerRevealed, participant, gameId, gameInfo?.question_count, currentQIndex])

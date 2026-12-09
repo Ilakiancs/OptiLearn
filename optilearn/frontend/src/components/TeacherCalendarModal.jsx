@@ -44,10 +44,12 @@ export default function TeacherCalendarModal({ onClose }) {
   const createMut = useMutation({
     mutationFn: createScheduledClass,
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['teacher-schedule'] }); resetForm() },
+    onError: (err) => setFormError(t(err.message || 'The class must end after it starts.')),
   })
   const updateMut = useMutation({
     mutationFn: ({ id, body }) => updateScheduledClass(id, body),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['teacher-schedule'] }); resetForm() },
+    onError: (err) => setFormError(t(err.message || 'The class must end after it starts.')),
   })
   const deleteMut = useMutation({
     mutationFn: deleteScheduledClass,
@@ -76,6 +78,7 @@ export default function TeacherCalendarModal({ onClose }) {
     if (!form.title.trim()) { setFormError(t('Title is required.')); return }
     if (!form.start_datetime) { setFormError(t('Start date/time is required.')); return }
     if (!form.end_datetime) { setFormError(t('End date/time is required.')); return }
+    if (form.end_datetime <= form.start_datetime) { setFormError(t('The class must end after it starts.')); return }
     setFormError('')
     const body = { ...form, subject: form.subject || null, description: form.description || null }
     if (editingId) updateMut.mutate({ id: editingId, body })
