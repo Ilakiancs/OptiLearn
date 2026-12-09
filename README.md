@@ -334,9 +334,9 @@ graph TD
 
 A normal Windows installer. No Python, Node.js or terminal needed.
 
-1. Download **`OptiLearn-Setup-<version>.exe`** (about 1.3 GB) from [Releases](https://github.com/Ilakiancs/OptiLearn/releases). If no installer is listed there yet, use Option 2.
+1. Download **`OptiLearn-Setup-<version>.exe`** (about 1.5 GB) from [Releases](https://github.com/Ilakiancs/OptiLearn/releases). If no installer is listed there yet, use Option 2.
 2. Double-click it. Windows SmartScreen may say "Windows protected your PC" because the installer is not code-signed yet: click **More info**, then **Run anyway**.
-3. Follow the installer. It installs for your Windows account only (no administrator password), under `%LOCALAPPDATA%\Programs\OptiLearn`. Leave **"Let student phones and tablets connect"** ticked: Windows asks for permission once, to add a firewall rule. Installing takes about 5 minutes.
+3. Follow the installer. It installs for your Windows account only (no administrator password), under `%LOCALAPPDATA%\Programs\OptiLearn`. Leave **"Let student phones and tablets connect"** ticked: Windows asks for permission once, to add a firewall rule. Installing takes about 4 minutes.
 4. Open OptiLearn from the Start Menu or desktop. On first launch it checks for the AI:
    - If **Ollama** is not installed, click **Install Ollama**. It downloads and installs it for you.
    - Then click **Download the AI model** to get Gemma 4 (about 7 GB, one time only, needs internet). A progress bar shows how far it has got. You can also choose **Continue without the AI tutor for now** and do this later.
@@ -741,7 +741,7 @@ Offline voices are included for Tamil, Somali and Bengali. Other languages use t
 
 ## License
 
-OptiLearn by Ilakian Puvanendra, Chanitha Abeygunawardena, Sasiru Virajith. This project is licensed under the [MIT License](LICENSE).
+OptiLearn by Chanitha Abeygunawardena, Ilakian Puvanendra, Sasiru Virajith. This project is licensed under the [MIT License](LICENSE).
 
 ---
 
