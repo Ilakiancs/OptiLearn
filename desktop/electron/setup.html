@@ -277,21 +277,21 @@
         <div class="model-item selected" data-model="gemma4:e2b" onclick="selectModel(this)">
           <div class="model-radio"></div>
           <div>
-            <div class="model-name">Gemma 4 2B <span class="pill">Recommended</span></div>
-            <div class="model-desc">Fast, lightweight — works on any computer. ~1.5 GB download.</div>
+            <div class="model-name">Gemma 4 E2B <span class="pill">Recommended</span></div>
+            <div class="model-desc">Fast, lightweight — works on any computer. 7.2 GB download.</div>
           </div>
         </div>
         <div class="model-item" data-model="gemma4:e4b" onclick="selectModel(this)">
           <div class="model-radio"></div>
           <div>
-            <div class="model-name">Gemma 4 4B</div>
-            <div class="model-desc">Smarter responses, needs more RAM. ~2.5 GB download.</div>
+            <div class="model-name">Gemma 4 E4B</div>
+            <div class="model-desc">Smarter responses, needs more RAM. 9.6 GB download.</div>
           </div>
         </div>
       </div>
 
       <div id="downloadSection">
-        <button class="btn btn-primary" id="btnPullModel">Download Model (~1.5 GB)</button>
+        <button class="btn btn-primary" id="btnPullModel">Download Model (7.2 GB)</button>
       </div>
 
       <div id="downloadProgress" style="display:none">
@@ -396,7 +396,7 @@
       document.querySelectorAll('.model-item').forEach(m => m.classList.remove('selected'))
       el.classList.add('selected')
       selectedModel = el.dataset.model
-      const sizeMap = { 'gemma4:e2b': '~1.5 GB', 'gemma4:e4b': '~2.5 GB' }
+      const sizeMap = { 'gemma4:e2b': '7.2 GB', 'gemma4:e4b': '9.6 GB' }
       document.getElementById('btnPullModel').textContent = `Download Model (${sizeMap[selectedModel] || ''})`
     }
 

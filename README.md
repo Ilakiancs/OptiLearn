@@ -592,7 +592,7 @@ The main endpoints. The server has over 100; full interactive docs are at `http:
 | POST | `/api/auth/setup` | Create the first teacher account |
 | POST | `/api/auth/teacher/login` | Teacher login, returns a session token |
 | POST | `/api/auth/student/signup` | Student sign-up with a 4-digit PIN |
-| POST | `/api/auth/student/login` | Student login with PIN, returns a session token |
+| POST | `/api/auth/student/login` | Student login with PIN, returns the student's id and profile |
 
 ### Students & Sessions
 | Method | Endpoint | Description |
