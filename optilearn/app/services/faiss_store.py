@@ -148,8 +148,8 @@ def _load_embed_model() -> Any | None:
             return _embed_model
         except Exception as exc:
             _embed_error = (
-                f"{exc!r}. Put the embedding model in ./models/embeddings/ or set "
-                "EMBED_MODEL to a local folder."
+                f"{exc!r}. Download it once while online with "
+                "`python scripts/download_models.py`, or set EMBED_MODEL to a local folder."
             )
             logger.warning("Embedding model unavailable; vector indexing disabled: {}", _embed_error)
             return None

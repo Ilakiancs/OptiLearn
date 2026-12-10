@@ -208,6 +208,14 @@ function SecretCell({ value }) {
   )
 }
 
+// A teacher's password is shown only while it is the one an admin handed out (#60).
+function TeacherPasswordCell({ teacher }) {
+  if (teacher.password_set_by_teacher) {
+    return <span style={{ color: 'var(--color-text-muted)' }}>{t('Set by the teacher')}</span>
+  }
+  return <SecretCell value={teacher.initial_password} />
+}
+
 function ConnectStudentsView({ isMobile = false }) {
   const [status, setStatus] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -990,7 +998,7 @@ function AdminManagement({ currentTeacher, allLanguages = [], isMobile = false }
                         <span style={{ fontSize: '0.76rem', fontWeight: 800, color: 'var(--color-primary)', background: 'var(--accent-soft)', borderRadius: 999, padding: '4px 8px', flexShrink: 0 }}>{teacher.is_admin ? t('Admin') : t('Teacher')}</span>
                       </div>
                       <div style={{ display: 'grid', gap: 8, fontSize: '0.86rem' }}>
-                        <div><span style={{ color: 'var(--color-text-muted)' }}>{t('Initial password:')} </span><SecretCell value={teacher.initial_password} /></div>
+                        <div><span style={{ color: 'var(--color-text-muted)' }}>{t('Initial password:')} </span><TeacherPasswordCell teacher={teacher} /></div>
                         <div><span style={{ color: 'var(--color-text-muted)' }}>{t('Last login:')} </span>{relativeTime(teacher.last_login)}</div>
                       </div>
                       <div style={{ display: 'grid', gap: 8 }}>
@@ -1020,7 +1028,7 @@ function AdminManagement({ currentTeacher, allLanguages = [], isMobile = false }
                   <tr key={teacher.id} style={{ opacity: teacher.is_active ? 1 : 0.55 }}>
                     <td style={td}>{teacher.display_name || '—'}</td>
                     <td style={td}>{teacher.username}</td>
-                    <td style={td}><SecretCell value={teacher.initial_password} /></td>
+                    <td style={td}><TeacherPasswordCell teacher={teacher} /></td>
                     <td style={td}>{teacher.is_admin ? t('Admin') : t('Teacher')}</td>
                     <td style={td}>{relativeTime(teacher.last_login)}</td>
                     <td style={actionCell}>

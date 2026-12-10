@@ -130,7 +130,7 @@ optilearn/app/
 │       ├── live_quiz.py    Kahoot-style quiz game engine.
 │       ├── translate.py    Document translation + notes generation.
 │       ├── feature1.py     Material explain/ask/translate + TTS router (tts_router lives here).
-│       ├── auth.py         Student + teacher + admin authentication. JWT for teachers, PIN for students.
+│       ├── auth.py         Student + teacher + admin authentication. Random session tokens (8 hours) for teachers, PIN for students.
 │       ├── students.py     Student CRUD, progress, export/import.
 │       ├── teacher.py      Teacher dashboard data: roster, heatmap, alerts, schedule.
 │       ├── teacher_quiz.py Quiz builder (teacher) and quiz list (student). Two routers in one file.
@@ -447,7 +447,7 @@ erDiagram
     }
 ```
 
-The `topic_mastery` table is the adaptive engine. Every quiz result flows through `db.update_mastery()`, which recalculates the running average score and maps it to a level (`beginner → developing → proficient → advanced → mastered`). The next chat turn calls `db.get_student_mastery()` and injects this into the system prompt via `prompts.py`.
+The `topic_mastery` table is the adaptive engine. Every quiz result flows through `db.update_mastery()`, which sets mastery to the average of the student's quiz scores on that topic and maps it to a level (`beginner` below 0.40, `intermediate` below 0.75, `advanced` from 0.75). The next chat turn calls `db.get_student_mastery()` and injects this into the system prompt via `prompts.py`.
 
 ---
 
@@ -517,7 +517,7 @@ flowchart TD
     E --> F["start_captive_portal(ip)\nDNS :53  needs root/admin"]
     F --> G["start_mdns(port=8000)\n_optilearn._tcp"]
     G --> H["asyncio.create_task\nwarmup in background\ntutor 120s · translation 60s · embeddings 120s"]
-    G --> I["db.purge_expired_sessions()\nstale JWTs"]
+    G --> I["db.purge_expired_sessions()\nexpired teacher sessions"]
     I --> J["asyncio.create_task\n_session_cleanup_loop()\nevery 3600 s"]
     J --> READY(["Server ready"])
 ```
@@ -546,7 +546,7 @@ graph TD
         ROUTES --> QPLAY["/live-quiz/play/:id LiveQuizPlay"]
     end
 
-    subgraph TGuard["TeacherRoute guard\nvalidates JWT via GET /api/auth/teacher/me"]
+    subgraph TGuard["TeacherRoute guard\nvalidates the session token via GET /api/auth/teacher/me"]
         ROUTES --> TD["/teacher TeacherDashboard"]
         ROUTES --> TSP["/teacher/student/:id StudentProgress"]
         ROUTES --> TQUIZ["/teacher/live-quiz/:id LiveQuizHost"]

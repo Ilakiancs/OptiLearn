@@ -11,9 +11,12 @@ echo Starting OptiLearn with captive portal (administrator mode)...
 echo.
 echo Preparing Windows firewall rules for classroom devices...
 netsh advfirewall firewall delete rule name="OptiLearn HTTP 8000" >nul 2>&1
+netsh advfirewall firewall delete rule name="OptiLearn HTTPS 8443" >nul 2>&1
 netsh advfirewall firewall delete rule name="OptiLearn DNS UDP 53" >nul 2>&1
 netsh advfirewall firewall delete rule name="OptiLearn DNS TCP 53" >nul 2>&1
 netsh advfirewall firewall add rule name="OptiLearn HTTP 8000" dir=in action=allow protocol=TCP localport=8000 >nul
+rem HTTPS on 8443: phones only allow the microphone on a secure address.
+netsh advfirewall firewall add rule name="OptiLearn HTTPS 8443" dir=in action=allow protocol=TCP localport=8443 >nul
 netsh advfirewall firewall add rule name="OptiLearn DNS UDP 53" dir=in action=allow protocol=UDP localport=53 >nul
 netsh advfirewall firewall add rule name="OptiLearn DNS TCP 53" dir=in action=allow protocol=TCP localport=53 >nul
 
@@ -46,5 +49,7 @@ if exist frontend\package.json (
 
 echo.
 echo Starting server. Keep this window open during class.
-.venv\Scripts\python.exe -m uvicorn app.main:app --host 0.0.0.0 --port 8000
+echo Students: http://192.168.137.1:8000  (microphone features: https://192.168.137.1:8443)
+rem app.serve runs HTTP on 8000 and HTTPS on 8443 in one process, like the desktop app.
+.venv\Scripts\python.exe -m app.serve
 pause

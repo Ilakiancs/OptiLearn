@@ -846,5 +846,6 @@
   "This browser cannot use the microphone. Open this page in Chrome or Safari.": "இந்த உலாவியால் ஒலிவாங்கியைப் பயன்படுத்த முடியாது. இந்தப் பக்கத்தை Chrome அல்லது Safari இல் திறக்கவும்.",
   "Waiting for microphone permission. If no request appeared, open this page in Chrome or Safari.": "ஒலிவாங்கி அனுமதிக்காகக் காத்திருக்கிறது. கோரிக்கை எதுவும் தோன்றவில்லை என்றால், இந்தப் பக்கத்தை Chrome அல்லது Safari இல் திறக்கவும்.",
   "Could not check that answer. Please check your connection.": "விடையைச் சரிபார்க்க முடியவில்லை. உங்கள் இணைப்பைச் சரிபார்க்கவும்.",
-  "This quiz has changed. Please start it again.": "இந்த வினாடி வினா மாறியுள்ளது. தயவுசெய்து மீண்டும் தொடங்கவும்."
+  "This quiz has changed. Please start it again.": "இந்த வினாடி வினா மாறியுள்ளது. தயவுசெய்து மீண்டும் தொடங்கவும்.",
+  "Set by the teacher": "ஆசிரியரால் அமைக்கப்பட்டது"
 }

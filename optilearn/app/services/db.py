@@ -341,6 +341,9 @@ def _mastery_level(mastery: float) -> str:
     return "beginner"
 
 
+_LEVEL_RANK = {"beginner": 0, "intermediate": 1, "advanced": 2}
+
+
 @asynccontextmanager
 async def _get_db() -> AsyncGenerator[aiosqlite.Connection, None]:
     """Async context manager that opens, configures, and closes a DB connection."""
@@ -547,6 +550,16 @@ async def init_db() -> None:
         await db.execute("CREATE INDEX IF NOT EXISTS idx_teacher_sessions_teacher ON teacher_sessions(teacher_id)")
         await db.execute("CREATE INDEX IF NOT EXISTS idx_teacher_sessions_expiry ON teacher_sessions(expires_at)")
         await db.execute("CREATE INDEX IF NOT EXISTS idx_sessions_student ON sessions(student_id)")
+        # #60: a readable password is kept only while it is the one an admin handed out.
+        # Delete it once the teacher has changed it (password_hash no longer matches the
+        # hash stored with it) and for admins who set up their own account.
+        await db.execute(
+            """
+            UPDATE teachers SET initial_password = NULL
+             WHERE initial_password IS NOT NULL
+               AND (created_by IS NULL OR password_hash IS NOT original_password_hash)
+            """
+        )
         await db.commit()
         await _migrate_students_for_auth(db)
         await _sync_mastery_from_quiz_summaries(db)
@@ -754,10 +767,16 @@ async def update_teacher_password(
     password_hash: str,
     initial_password: str | None = None,
 ) -> None:
+    """Set a teacher's password.
+
+    initial_password is the readable copy an admin hands to the teacher, given only when
+    an admin resets it. When the teacher sets their own password (initial_password None)
+    the old copy is deleted: it is no longer their password (#60).
+    """
     async with _get_db() as db:
         if initial_password is None:
             await db.execute(
-                "UPDATE teachers SET password_hash = ? WHERE id = ?",
+                "UPDATE teachers SET password_hash = ?, initial_password = NULL WHERE id = ?",
                 (password_hash, teacher_id),
             )
         else:
@@ -1369,13 +1388,18 @@ async def get_teacher_students() -> list[dict[str, Any]]:
         for r in all_mastery:
             mastery_by_student[r["student_id"]].append(_row_to_dict(r))
 
-        # Batch stuck_on_topic: students with low-mastery topics that have >= 3 attempts
+        # Both alerts count whole quizzes: the ':summary' row each quiz writes, the same
+        # rows mastery is the average of. Per-question rows would make one 3-question
+        # quiz look like three attempts.
+
+        # stuck_on_topic: 3 or more quizzes on a topic and mastery still beginner.
         stuck_cursor = await db.execute(
             f"""
             SELECT qr.student_id
             FROM quiz_results qr
             JOIN topic_mastery tm ON tm.student_id = qr.student_id AND tm.topic = qr.topic
             WHERE qr.student_id IN ({ph}) AND tm.mastery < 0.40
+              AND qr.question_text LIKE '%:summary'
             GROUP BY qr.student_id, qr.topic
             HAVING COUNT(*) >= 3
             """,
@@ -1383,12 +1407,13 @@ async def get_teacher_students() -> list[dict[str, Any]]:
         )
         stuck_set = {r["student_id"] for r in await stuck_cursor.fetchall()}
 
-        # Batch level_dropped: fetch recent quiz scores ordered by time
+        # level_dropped: the last two quizzes on a topic average a lower level than
+        # the two before them (#58).
         lv_cursor = await db.execute(
             f"""
             SELECT student_id, topic, score
             FROM quiz_results
-            WHERE student_id IN ({ph})
+            WHERE student_id IN ({ph}) AND question_text LIKE '%:summary'
             ORDER BY student_id, topic, timestamp DESC
             """,
             student_ids,
@@ -1398,14 +1423,14 @@ async def get_teacher_students() -> list[dict[str, Any]]:
         for r in lv_rows:
             key = (r["student_id"], r["topic"])
             if len(scores_by_key[key]) < 4:
-                scores_by_key[key].append(float(r["score"]))
+                scores_by_key[key].append(float(r["score"] or 0.0))
 
         level_dropped_set: set[str] = set()
         for (sid, _topic), scores in scores_by_key.items():
             if len(scores) >= 4:
-                recent_avg = sum(scores[:2]) / 2
-                older_avg = sum(scores[2:4]) / 2
-                if _mastery_level(recent_avg * 0.3) < _mastery_level(older_avg * 0.3):
+                recent_level = _mastery_level(sum(scores[:2]) / 2)
+                older_level = _mastery_level(sum(scores[2:4]) / 2)
+                if _LEVEL_RANK[recent_level] < _LEVEL_RANK[older_level]:
                     level_dropped_set.add(sid)
 
         for student in students:

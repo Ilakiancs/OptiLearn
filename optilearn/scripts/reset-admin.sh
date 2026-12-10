@@ -108,8 +108,9 @@ if not row:
     sys.exit(1)
 pw_hash = bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
 conn.execute(
-    "UPDATE teachers SET password_hash=?, original_password_hash=?, initial_password=? WHERE id=?",
-    (pw_hash, pw_hash, password, row[0])
+    # The admin chose this password, so no readable copy is kept (#60).
+    "UPDATE teachers SET password_hash=?, original_password_hash=?, initial_password=NULL WHERE id=?",
+    (pw_hash, pw_hash, row[0])
 )
 conn.commit()
 conn.close()
@@ -163,10 +164,10 @@ teacher_id = str(uuid.uuid4())
 conn.execute(
     """INSERT INTO teachers (id, username, password_hash, display_name, email, is_admin,
        original_password_hash, initial_password, created_at, is_active)
-       VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, 1)""",
+       VALUES (?, ?, ?, ?, ?, 1, ?, NULL, ?, 1)""",
     (teacher_id, username.strip().lower(), pw_hash,
      display_name.strip(), email.strip().lower() or None,
-     pw_hash, password, datetime.utcnow().isoformat())
+     pw_hash, datetime.utcnow().isoformat())
 )
 conn.commit()
 conn.close()

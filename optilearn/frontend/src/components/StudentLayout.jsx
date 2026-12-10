@@ -260,7 +260,8 @@ function Sidebar({ studentId, student, onNavigate }) {
       </div>
 
       <div role="status" aria-live="polite">
-        <NetworkStatusPill variant="inline" fullWidth dropdownAlign="left" />
+        {/* Students see the connection; only a teacher can change the mode. */}
+        <NetworkStatusPill variant="inline" fullWidth dropdownAlign="left" readOnly />
       </div>
 
       <nav style={{ display: 'flex', flexDirection: 'column', gap: 10 }} aria-label={t('Student navigation')}>
