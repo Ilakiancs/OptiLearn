@@ -8,7 +8,7 @@ That's OptiLearn.
 
 Opti5 Labs
 
-[Website](https://opti-learn.com/) · [Technical Architecture](https://miro.com/app/board/uXjVHSbGyBQ=/?focusWidget=3458764672167765361&embedMode=view_only_without_ui&embedId=351779570391) · [YouTube Video](https://youtu.be/xBmYVeZDUVs)
+[Website](https://opti-learn.com/) · [Technical Architecture](https://miro.com/app/board/uXjVHSbGyBQ=/?focusWidget=3458764672167765361&embedMode=view_only_without_ui&embedId=351779570391) · [Launch Video](https://youtu.be/xBmYVeZDUVs) · [Demo Video](https://youtu.be/9Bj8oELbPkk?si=L6l9JOQh8E9GYfeL) 
 
 ![OptiLearn](opti-learn-thumbanil.png)
 
@@ -784,6 +784,6 @@ OptiLearn by Chanitha Abeygunawardena, Ilakian Puvanendra, Sasiru Virajith. This
 
 Built with 🤍 for 100M+ students in crisis. By students for students.
 
-[Website](https://opti-learn.com/) · [Technical Architecture](https://miro.com/app/board/uXjVHSbGyBQ=/?focusWidget=3458764672167765361&embedMode=view_only_without_ui&embedId=351779570391) · [YouTube Video](https://youtu.be/xBmYVeZDUVs)
+[Website](https://opti-learn.com/) · [Technical Architecture](https://miro.com/app/board/uXjVHSbGyBQ=/?focusWidget=3458764672167765361&embedMode=view_only_without_ui&embedId=351779570391) · [Launch Video](https://youtu.be/xBmYVeZDUVs) · [Demo Video](https://youtu.be/9Bj8oELbPkk?si=L6l9JOQh8E9GYfeL) 
 
 *OptiLearn · Opti5 Labs*
