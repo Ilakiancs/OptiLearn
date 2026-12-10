@@ -32,6 +32,7 @@ export default function NetworkStatusPill({
   variant = 'fixed-center',
   fullWidth = false,
   dropdownAlign = 'center',
+  readOnly = false,
   style,
 }) {
   const [status, setStatus] = useState(null)
@@ -119,7 +120,8 @@ export default function NetworkStatusPill({
       `}</style>
       <button
         type="button"
-        onClick={() => setOpen(prev => !prev)}
+        onClick={readOnly ? undefined : () => setOpen(prev => !prev)}
+        disabled={readOnly}
         style={{
           height: fullWidth ? 46 : 28,
           borderRadius: 14,
@@ -133,12 +135,13 @@ export default function NetworkStatusPill({
           alignItems: 'center',
           justifyContent: 'center',
           gap: 8,
-          cursor: 'pointer',
+          cursor: readOnly ? 'default' : 'pointer',
+          opacity: 1,
           boxShadow: fullWidth ? 'none' : '0 6px 18px rgba(15, 39, 48, 0.08)',
           width: fullWidth ? '100%' : 'auto',
         }}
-        aria-haspopup="menu"
-        aria-expanded={open}
+        aria-haspopup={readOnly ? undefined : 'menu'}
+        aria-expanded={readOnly ? undefined : open}
       >
         <span
           aria-hidden="true"
@@ -154,7 +157,7 @@ export default function NetworkStatusPill({
         {display.label}
       </button>
 
-      {open && (
+      {open && !readOnly && (
         <div
           role="menu"
           style={{
