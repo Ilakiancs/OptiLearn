@@ -1,8 +1,13 @@
 import asyncio
+import os
 import sys
 from pathlib import Path
 
 import pytest
+
+# Tests use the code's defaults, never the developer's own .env (API keys, paths, or
+# settings from an older version). Set before anything imports app.core.config.
+os.environ["ENV_FILE"] = os.devnull
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
