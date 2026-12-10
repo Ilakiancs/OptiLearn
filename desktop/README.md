@@ -42,7 +42,7 @@ On the very first launch, a **setup wizard** guides the user through three steps
 - After installing, "Check again" re-verifies automatically
 
 **Step 3 — AI Model Download**
-- Choose Gemma 4 2B (~1.5 GB, recommended) or Gemma 4 4B (~2.5 GB)
+- Choose Gemma 4 E2B (7.2 GB, recommended) or Gemma 4 E4B (9.6 GB)
 - Progress bar streams live download output from `ollama pull`
 - Can be skipped if a model is already installed
 
@@ -59,7 +59,7 @@ After setup, if no teacher account exists the app opens the `/setup` screen for 
 | Python + dependencies | Yes | Bundled in `python-runtime/` |
 | OptiLearn source + frontend | Yes | Bundled in `optilearn/` |
 | Ollama | No | Setup wizard handles this |
-| AI model | No | Setup wizard downloads it (~1.5 GB) |
+| AI model | No | Setup wizard downloads it (7.2 GB) |
 | API keys | No | Setup wizard collects them on first launch |
 
 The installer is **unsigned**, so:
