@@ -302,10 +302,10 @@ def main() -> None:
         db.execute(
             """
             UPDATE teachers
-            SET display_name = ?, password_hash = ?, initial_password = ?, original_password_hash = ?
+            SET display_name = ?, password_hash = ?, initial_password = NULL, original_password_hash = ?
             WHERE id = ?
             """,
-            (ADMIN_NAME, teacher_hashed, TEACHER_PASSWORD, teacher_hashed, teacher_id),
+            (ADMIN_NAME, teacher_hashed, teacher_hashed, teacher_id),
         )
         admin_name = ADMIN_NAME
 

@@ -198,7 +198,9 @@ def _teacher_public(teacher: dict) -> dict:
         "is_admin": bool(teacher.get("is_admin")),
         "created_at": teacher.get("created_at"),
         "last_login": teacher.get("last_login"),
+        # The password an admin handed out, until the teacher sets their own (#60).
         "initial_password": teacher.get("initial_password"),
+        "password_set_by_teacher": not teacher.get("initial_password"),
         "is_active": bool(teacher.get("is_active", 1)),
     }
 
@@ -219,7 +221,8 @@ async def setup_first_admin(body: SetupRequest) -> dict:
         password_hash=_hash_secret(body.password),
         display_name=body.display_name,
         is_admin=True,
-        initial_password=body.password,
+        # The admin chose this password, so no readable copy is kept.
+        initial_password=None,
         created_by=None,
         email=body.email or None,
     )
