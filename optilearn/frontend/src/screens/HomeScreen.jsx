@@ -139,13 +139,15 @@ export default function HomeScreen() {
 
     try {
       const student = await loginStudent({ username, pin: password })
-      storeStudent(student.student_id)
+      storeStudent(student)
       adoptLanguage(student.language)
       const params = new URLSearchParams(location.search)
       const redirect = params.get('redirect')
       navigate(redirect || `/student/${student.student_id}`, { replace: true })
-    } catch (_) {
-      setError(t('Those details did not match. Please check them and continue.'))
+    } catch (studentErr) {
+      setError(studentErr.status === 429
+        ? t('Too many wrong tries. Please wait a few minutes and try again.')
+        : t('Those details did not match. Please check them and continue.'))
       setBusy(false)
     }
   }
@@ -178,7 +180,7 @@ export default function HomeScreen() {
         grade_level: signup.grade_level,
         language: signup.language,
       })
-      storeStudent(student.student_id)
+      storeStudent(student)
       adoptLanguage(signup.language)
       const params = new URLSearchParams(location.search)
       const redirect = params.get('redirect')

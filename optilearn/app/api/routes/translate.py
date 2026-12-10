@@ -22,11 +22,12 @@ from urllib.parse import quote
 
 import aiosqlite
 import httpx
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import Response, StreamingResponse
 from loguru import logger
 from pydantic import BaseModel
 
+from app.api.routes.auth import Caller, get_caller, require_own_student
 from app.core.config import settings
 from app.core.grades import normalize_grade_level
 from app.core.glossary import glossary_lines, glossary_prompt_block, missing_terms, missing_terms_note
@@ -718,6 +719,23 @@ async def _generate_notes(
             event.set()
 
 
+async def _require_notes_owner(caller: Caller, session_id: str, student_id: str | None = None) -> None:
+    """Refuse unless the caller may open this personal session.
+
+    When the request also names a student_id, the session must belong to that student,
+    so nobody can write into another student's session by sending their own id.
+    """
+    async with aiosqlite.connect(settings.DB_PATH) as conn:
+        cur = await conn.execute("SELECT student_id FROM class_notes WHERE id = ?", (session_id,))
+        row = await cur.fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail="Session not found.")
+    owner = row[0]
+    caller.require_student(owner)
+    if student_id is not None and student_id != owner:
+        raise HTTPException(status_code=403, detail="You can only open your own work.")
+
+
 # ──────────────────────────────────────────────────────────────
 # Route 1 — POST /api/translate/start
 # ──────────────────────────────────────────────────────────────
@@ -738,7 +756,8 @@ class TextChunkRequest(BaseModel):
 
 
 @router.post("/start")
-async def translate_start(body: StartRequest) -> dict:
+async def translate_start(body: StartRequest, caller: Caller = Depends(get_caller)) -> dict:
+    caller.require_student(body.student_id)
     session_id = str(uuid.uuid4())
     now = datetime.utcnow().isoformat()
 
@@ -768,7 +787,9 @@ _language_warmups: set[asyncio.Task] = set()
 
 
 @router.post("/text-chunk")
-async def translate_text_chunk(body: TextChunkRequest) -> dict:
+async def translate_text_chunk(body: TextChunkRequest, caller: Caller = Depends(get_caller)) -> dict:
+    caller.require_student(body.student_id)
+    await _require_notes_owner(caller, body.session_id, body.student_id)
     original = (body.original or "").strip()
     if not original:
         raise HTTPException(status_code=400, detail="Text chunk must not be empty.")
@@ -802,7 +823,9 @@ async def translate_chunk(
     target_language: str = Form(...),
     chunk_index: int = Form(...),
     hint_language: str = Form("en"),
+    caller: Caller = Depends(get_caller),
 ) -> StreamingResponse:
+    await _require_notes_owner(caller, session_id)
     audio_bytes = await audio.read()
 
     async def event_stream() -> AsyncGenerator[str, None]:
@@ -939,7 +962,10 @@ class FinalizeRequest(BaseModel):
 
 
 @router.post("/finalize")
-async def translate_finalize(body: FinalizeRequest) -> StreamingResponse:
+async def translate_finalize(body: FinalizeRequest, caller: Caller = Depends(get_caller)) -> StreamingResponse:
+    caller.require_student(body.student_id)
+    await _require_notes_owner(caller, body.session_id, body.student_id)
+
     async def event_stream() -> AsyncGenerator[str, None]:
         async with aiosqlite.connect(settings.DB_PATH) as conn:
             conn.row_factory = aiosqlite.Row
@@ -1054,7 +1080,9 @@ class EndRequest(BaseModel):
 
 
 @router.post("/end")
-async def translate_end(body: EndRequest) -> dict:
+async def translate_end(body: EndRequest, caller: Caller = Depends(get_caller)) -> dict:
+    caller.require_student(body.student_id)
+    await _require_notes_owner(caller, body.session_id, body.student_id)
     async with aiosqlite.connect(settings.DB_PATH) as conn:
         conn.row_factory = aiosqlite.Row
         cur = await conn.execute(
@@ -1113,7 +1141,7 @@ async def translate_end(body: EndRequest) -> dict:
 # MUST be declared before /{session_id} to avoid route shadowing
 # ──────────────────────────────────────────────────────────────
 @router.get("/sessions/{student_id}")
-async def translate_sessions(student_id: str) -> list[dict]:
+async def translate_sessions(student_id: str = Depends(require_own_student)) -> list[dict]:
     async with aiosqlite.connect(settings.DB_PATH) as conn:
         conn.row_factory = aiosqlite.Row
         cur = await conn.execute(
@@ -1141,7 +1169,9 @@ async def translate_sessions(student_id: str) -> list[dict]:
 # MUST be declared before /{session_id}
 # ──────────────────────────────────────────────────────────────
 @router.get("/{session_id}/notes")
-async def translate_notes_stream(session_id: str) -> StreamingResponse:
+async def translate_notes_stream(session_id: str, caller: Caller = Depends(get_caller)) -> StreamingResponse:
+    await _require_notes_owner(caller, session_id)
+
     async def event_stream() -> AsyncGenerator[str, None]:
         # Check if notes already exist in DB (past session load)
         async with aiosqlite.connect(settings.DB_PATH) as conn:
@@ -1197,7 +1227,8 @@ async def translate_notes_stream(session_id: str) -> StreamingResponse:
 # Route 5 — GET /api/translate/{session_id}
 # ──────────────────────────────────────────────────────────────
 @router.get("/{session_id}")
-async def translate_session(session_id: str) -> dict:
+async def translate_session(session_id: str, caller: Caller = Depends(get_caller)) -> dict:
+    await _require_notes_owner(caller, session_id)
     async with aiosqlite.connect(settings.DB_PATH) as conn:
         conn.row_factory = aiosqlite.Row
         cur = await conn.execute(
@@ -1230,7 +1261,8 @@ class ExportNotesRequest(BaseModel):
 
 
 @router.post("/export-notes")
-async def export_notes_pdf(body: ExportNotesRequest) -> Response:
+async def export_notes_pdf(body: ExportNotesRequest, caller: Caller = Depends(get_caller)) -> Response:
+    await _require_notes_owner(caller, body.session_id)
     async with aiosqlite.connect(settings.DB_PATH) as conn:
         conn.row_factory = aiosqlite.Row
         cur = await conn.execute(

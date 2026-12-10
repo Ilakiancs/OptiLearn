@@ -21,11 +21,12 @@ from pathlib import Path
 from typing import AsyncGenerator
 from urllib.parse import quote
 
-from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import Response, StreamingResponse
 from loguru import logger
 from pydantic import BaseModel
 
+from app.api.routes.auth import Caller, get_caller, require_own_student
 from app.api.sse import sse as _sse
 from app.core.config import settings
 from app.core.glossary import glossary_prompt_block
@@ -799,6 +800,22 @@ async def _original_material_text(material_id: str) -> str:
     return str((material or {}).get("preview") or "")
 
 
+async def _require_material_owner(caller: Caller, material_id: str, student_id: str | None = None) -> dict:
+    """Load a material the caller may use: its own student, or any signed-in teacher.
+
+    A material that belongs to someone other than `student_id` gets the same 404 as a
+    missing one, so a guessed id never confirms that another student's work exists.
+    """
+    material = await db.get_material(material_id)
+    if material is None:
+        raise HTTPException(status_code=404, detail="Material not found.")
+    owner = material.get("student_id")
+    if student_id is not None and owner != student_id:
+        raise HTTPException(status_code=404, detail="Material not found.")
+    caller.require_student(owner)
+    return material
+
+
 def _parse_tutor_history(raw: str | None) -> list[dict]:
     try:
         parsed = json.loads(raw or "[]")
@@ -935,7 +952,7 @@ async def get_languages() -> list[dict]:
     return LANGUAGES
 
 
-@router.get("/sessions/{student_id}")
+@router.get("/sessions/{student_id}", dependencies=[Depends(require_own_student)])
 async def list_saved_sessions(student_id: str) -> dict:
     student = await db.get_student(student_id)
     if student is None:
@@ -944,14 +961,16 @@ async def list_saved_sessions(student_id: str) -> dict:
     return {"sessions": [_feature1_session_payload(s) for s in sessions]}
 
 
-@router.get("/sessions/{student_id}/{material_id}")
-async def get_saved_session(student_id: str, material_id: str) -> dict:
+@router.get("/sessions/{student_id}/{material_id}", dependencies=[Depends(require_own_student)])
+async def get_saved_session(
+    student_id: str,
+    material_id: str,
+    caller: Caller = Depends(get_caller),
+) -> dict:
     student = await db.get_student(student_id)
     if student is None:
         raise HTTPException(status_code=404, detail="Student not found.")
-    material = await db.get_feature1_session(student_id, material_id)
-    if material is None:
-        raise HTTPException(status_code=404, detail="Saved session not found.")
+    material = await _require_material_owner(caller, material_id, student_id)
     return _feature1_session_payload(material, include_full=True)
 
 
@@ -966,7 +985,9 @@ async def upload_material(
     subject: str | None = Form(None),
     file: UploadFile | None = File(None),
     text_input: str | None = Form(None),
+    caller: Caller = Depends(get_caller),
 ) -> dict:
+    caller.require_student(student_id)
     if not file and not text_input:
         raise HTTPException(status_code=400, detail="Provide either a file or text_input.")
 
@@ -1106,10 +1127,9 @@ class TranslateRequest(BaseModel):
 
 
 @router.post("/translate")
-async def translate_material(body: TranslateRequest) -> StreamingResponse:
-    material = await db.get_material(body.material_id)
-    if material is None:
-        raise HTTPException(status_code=404, detail="Material not found.")
+async def translate_material(body: TranslateRequest, caller: Caller = Depends(get_caller)) -> StreamingResponse:
+    caller.require_student(body.student_id)
+    material = await _require_material_owner(caller, body.material_id, body.student_id)
     student = await db.get_student(body.student_id)
     if student is None:
         raise HTTPException(status_code=404, detail="Student not found.")
@@ -1351,18 +1371,18 @@ class ExplainRequest(BaseModel):
 
 
 @router.post("/explain")
-async def explain_material(body: ExplainRequest) -> StreamingResponse:
+async def explain_material(body: ExplainRequest, caller: Caller = Depends(get_caller)) -> StreamingResponse:
+    caller.require_student(body.student_id)
+    material = await _require_material_owner(caller, body.material_id, body.student_id)
     student = await db.get_student(body.student_id)
     if student is None:
         raise HTTPException(status_code=404, detail="Student not found.")
 
     cache_key = f"{body.material_id}:{body.language}"
     translated_text: str = _translation_cache.get(cache_key, "")  # type: ignore[assignment]
-    if not translated_text:
-        material = await db.get_material(body.material_id)
-        if material and material.get("translated_text"):
-            translated_text = material["translated_text"]
-            _translation_cache[cache_key] = translated_text
+    if not translated_text and material.get("translated_text"):
+        translated_text = material["translated_text"]
+        _translation_cache[cache_key] = translated_text
     if not translated_text:
         raise HTTPException(
             status_code=404, detail="Translation not found — translate the material first."
@@ -1452,16 +1472,16 @@ class AskRequest(BaseModel):
 
 
 @router.post("/ask")
-async def ask_question(body: AskRequest):
+async def ask_question(body: AskRequest, caller: Caller = Depends(get_caller)):
+    caller.require_student(body.student_id)
+    material = await _require_material_owner(caller, body.material_id, body.student_id)
     student = await db.get_student(body.student_id)
     if student is None:
         raise HTTPException(status_code=404, detail="Student not found.")
 
     translated_text: str = _translation_cache.get(f"{body.material_id}:{body.language}", "")  # type: ignore[assignment]
-    if not translated_text:
-        material = await db.get_material(body.material_id)
-        if material and material.get("translated_text"):
-            translated_text = material["translated_text"]
+    if not translated_text and material.get("translated_text"):
+        translated_text = material["translated_text"]
 
     context = body.highlighted_text if body.highlighted_text else translated_text[:1000]
     lang_name = language_prompt_label(body.language)
@@ -1536,9 +1556,8 @@ async def ask_question(body: AskRequest):
         context=context,
         question=body.question,
     )
-    asked_material = await db.get_material(body.material_id)
     earlier = []
-    for entry in _parse_tutor_history((asked_material or {}).get("tutor_history"))[-6:]:
+    for entry in _parse_tutor_history(material.get("tutor_history"))[-6:]:
         content = str(entry.get("content") or "").strip()
         if not content:
             continue
@@ -1622,15 +1641,14 @@ async def ask_question(body: AskRequest):
 # ──────────────────────────────────────────────────────────────
 # Route 6 — GET /api/feature1/materials/{material_id}/export
 # ──────────────────────────────────────────────────────────────
-@router.get("/materials/{material_id}/export")
+@router.get("/materials/{material_id}/export", dependencies=[Depends(require_own_student)])
 async def export_translation_pdf(
     material_id: str,
     student_id: str = Query(...),
     target_language: str = Query("en"),
+    caller: Caller = Depends(get_caller),
 ) -> Response:
-    material = await db.get_material(material_id)
-    if material is None:
-        raise HTTPException(status_code=404, detail="Material not found.")
+    material = await _require_material_owner(caller, material_id, student_id)
     student = await db.get_student(student_id)
     if student is None:
         raise HTTPException(status_code=404, detail="Student not found.")

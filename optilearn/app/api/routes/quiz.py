@@ -9,7 +9,9 @@ and by GET /api/student/quiz for teacher quizzes):
                            answer is returned only once the student has answered
   POST /api/quiz/submit  — grade the whole quiz from the stored keys and update mastery
 """
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
+
+from app.api.routes.auth import Caller, get_caller
 
 from app.models.schemas import CheckQuizAnswerRequest, SubmitQuizRequest
 from app.services import db
@@ -25,13 +27,14 @@ def _is_correct(answer: str | None, key: str) -> bool:
 
 
 @router.post("/check")
-async def check_answer(body: CheckQuizAnswerRequest) -> dict:
+async def check_answer(body: CheckQuizAnswerRequest, caller: Caller = Depends(get_caller)) -> dict:
     """
     Check one answer and return {question_id, answer, correct, correct_answer, explanation}.
 
     `answer` is the answer that counts: the first one given for this question, so a
     student cannot try a wrong answer to reveal the right one and then change it.
     """
+    caller.require_student(body.student_id)
     key = await db.lock_quiz_answer(body.student_id, body.question_id, body.answer)
     if key is None:
         raise HTTPException(status_code=404, detail=_EXPIRED)
@@ -46,12 +49,15 @@ async def check_answer(body: CheckQuizAnswerRequest) -> dict:
 
 
 @router.post("/submit")
-async def submit_quiz(body: SubmitQuizRequest) -> dict:
+async def submit_quiz(body: SubmitQuizRequest, caller: Caller = Depends(get_caller)) -> dict:
     """
     Score a quiz from the server's answer keys, persist results, and update mastery.
 
     Returns: {score, new_level, previous_level, mastery, results}
     """
+    caller.require_student(body.student_id)
+    if body.session_id and await db.get_session_for_student(body.session_id, body.student_id) is None:
+        raise HTTPException(status_code=404, detail="Chat session not found.")
     question_ids = [a.question_id for a in body.answers]
     if len(set(question_ids)) != len(question_ids):
         raise HTTPException(status_code=422, detail="Each question can be answered once.")

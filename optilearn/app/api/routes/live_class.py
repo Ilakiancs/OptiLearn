@@ -24,7 +24,7 @@ from fastapi.responses import Response, StreamingResponse
 from loguru import logger
 from pydantic import BaseModel
 
-from app.api.routes.auth import get_current_teacher
+from app.api.routes.auth import Caller, get_caller, get_current_teacher, require_own_student
 from app.api.sse import sse as _sse
 from app.core.config import settings
 from app.core.glossary import glossary_lines, glossary_prompt_block, missing_terms, missing_terms_note
@@ -676,7 +676,8 @@ class JoinRequest(BaseModel):
 
 
 @router.post("/{session_id}/join")
-async def join_session(session_id: str, body: JoinRequest) -> dict:
+async def join_session(session_id: str, body: JoinRequest, caller: Caller = Depends(get_caller)) -> dict:
+    caller.require_student(body.student_id)
     session = await _get_session(session_id)
     if not session:
         raise HTTPException(status_code=404, detail="Session not found.")
@@ -767,7 +768,15 @@ async def _student_stream_generator(session_id: str, student_id: str, target_lan
 
 
 @router.get("/{session_id}/stream")
-async def student_stream(session_id: str, student_id: str = "", target_language: str = "en") -> StreamingResponse:
+async def student_stream(
+    session_id: str,
+    student_id: str = "",
+    target_language: str = "en",
+    caller: Caller = Depends(get_caller),
+) -> StreamingResponse:
+    # The class stream itself is shared; a student_id marks that student as present.
+    if student_id:
+        caller.require_student(student_id)
     session = await _get_session(session_id)
     if not session:
         raise HTTPException(status_code=404, detail="Session not found.")
@@ -784,7 +793,8 @@ class LanguageRequest(BaseModel):
 
 
 @router.post("/{session_id}/language")
-async def change_language(session_id: str, body: LanguageRequest) -> dict:
+async def change_language(session_id: str, body: LanguageRequest, caller: Caller = Depends(get_caller)) -> dict:
+    caller.require_student(body.student_id)
     now = _now_iso()
     async with aiosqlite.connect(settings.DB_PATH) as conn:
         await conn.execute(
@@ -815,7 +825,8 @@ class LeaveRequest(BaseModel):
 
 
 @router.post("/{session_id}/leave")
-async def leave_session(session_id: str, body: LeaveRequest) -> dict:
+async def leave_session(session_id: str, body: LeaveRequest, caller: Caller = Depends(get_caller)) -> dict:
+    caller.require_student(body.student_id)
     async with aiosqlite.connect(settings.DB_PATH) as conn:
         await conn.execute(
             "UPDATE live_class_participants SET left_at=? WHERE session_id=? AND student_id=?",
@@ -843,7 +854,7 @@ async def get_session_notes(session_id: str, target_language: str = "en") -> dic
 # "student" is a literal prefix, not a path param conflict.)
 
 @router.get("/student/{student_id}/sessions")
-async def student_past_sessions(student_id: str) -> list[dict]:
+async def student_past_sessions(student_id: str = Depends(require_own_student)) -> list[dict]:
     """List live class sessions a student has attended (last 30)."""
     async with aiosqlite.connect(settings.DB_PATH) as conn:
         conn.row_factory = aiosqlite.Row
@@ -1076,8 +1087,9 @@ class LiveClassExportRequest(BaseModel):
 
 
 @router.post("/export")
-async def export_live_class_pdf(body: LiveClassExportRequest) -> Response:
+async def export_live_class_pdf(body: LiveClassExportRequest, caller: Caller = Depends(get_caller)) -> Response:
     """Download live class notes or translated transcript as a PDF (student)."""
+    caller.require_student(body.student_id)
     from app.api.routes.translate import _render_notes_pdf
     from datetime import datetime as _dt
 

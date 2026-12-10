@@ -31,7 +31,7 @@ from pydantic import BaseModel, Field
 from app.core.config import settings
 from app.services import db
 from app.tools.agent_tools import update_progress
-from app.api.routes.auth import get_current_teacher
+from app.api.routes.auth import Caller, get_caller, get_current_teacher
 from app.core.config import settings
 
 router = APIRouter(prefix="/api/live-quiz", tags=["live-quiz"])
@@ -432,8 +432,13 @@ async def find_game_by_code(join_code: str) -> dict:
 
 
 @router.post("/games/{game_id}/join")
-async def join_game(game_id: str, body: JoinGameRequest) -> dict:
-    """Public — enter a nickname and join as a participant. Returns participant_id."""
+async def join_game(game_id: str, body: JoinGameRequest, caller: Caller = Depends(get_caller)) -> dict:
+    """Public — enter a nickname and join as a participant. Returns participant_id.
+
+    Guests join by nickname alone; results go to a student only when that student is signed in.
+    """
+    if body.student_id:
+        caller.require_student(body.student_id)
     game = await _get_game(game_id)
     if not game:
         raise HTTPException(status_code=404, detail="Game not found.")
@@ -470,8 +475,10 @@ async def link_participant_student(
     game_id: str,
     participant_id: str,
     body: LinkParticipantRequest,
+    caller: Caller = Depends(get_caller),
 ) -> dict:
     """Link a live participant to a student account so completion can update progress."""
+    caller.require_student(body.student_id)
     game = await _get_game(game_id)
     if not game:
         raise HTTPException(status_code=404, detail="Game not found.")

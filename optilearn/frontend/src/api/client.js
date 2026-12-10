@@ -2,15 +2,45 @@
  * api/client.js — HTTP and SSE client for the OptiLearn backend.
  *
  * All requests go to window.location.origin (same-origin, no CORS needed).
- * Teacher requests automatically include the Bearer token from localStorage.
+ * Every /api request carries the signed-in teacher's or student's Bearer token:
+ * the helpers here add it, and installApiAuth() adds it to plain fetch() calls.
  * streamSSE() handles a token-batching optimisation: the first token is flushed
  * immediately; subsequent tokens are batched per animation frame for smooth UI.
  */
 const BASE = window.location.origin
 
+function authToken() {
+  // Signing in as one clears the other, so at most one of these is set.
+  return localStorage.getItem('teacher_token') || localStorage.getItem('student_token')
+}
+
 function authHeaders(headers = {}) {
-  const token = localStorage.getItem('teacher_token')
+  const token = authToken()
   return token ? { ...headers, Authorization: `Bearer ${token}` } : headers
+}
+
+/*
+ * Add the sign-in token to every same-origin /api fetch, including the screens that
+ * call fetch() directly (live class, translator, reports). When a student's sign-in
+ * is refused (expired, or their PIN was reset), call onStudentSignedOut.
+ */
+export function installApiAuth({ onStudentSignedOut }) {
+  const nativeFetch = window.fetch.bind(window)
+  window.fetch = async (input, init = {}) => {
+    const url = new URL(input instanceof Request ? input.url : String(input), window.location.href)
+    if (url.origin !== window.location.origin || !url.pathname.startsWith('/api/')) {
+      return nativeFetch(input, init)
+    }
+    const headers = new Headers(init.headers || (input instanceof Request ? input.headers : undefined))
+    const token = authToken()
+    if (token && !headers.has('Authorization')) headers.set('Authorization', `Bearer ${token}`)
+    const res = await nativeFetch(input, { ...init, headers })
+    const studentSignedIn = !localStorage.getItem('teacher_token') && localStorage.getItem('student_token')
+    if (res.status === 401 && studentSignedIn && !url.pathname.startsWith('/api/auth/')) {
+      onStudentSignedOut()
+    }
+    return res
+  }
 }
 
 async function request(path, options = {}) {
@@ -47,14 +77,6 @@ async function requestBlob(path, options = {}) {
     throw err
   }
   return res.blob()
-}
-
-export function createStudent({ name, age, language, grade_level }) {
-  return request('/api/students', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name, age, language, grade_level }),
-  })
 }
 
 export function getSetupRequired() {
@@ -99,6 +121,10 @@ export function signupStudent(body) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   })
+}
+
+export function logoutStudent() {
+  return request('/api/auth/student/logout', { method: 'POST' })
 }
 
 export function loginStudent(body) {
