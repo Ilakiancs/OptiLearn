@@ -174,7 +174,6 @@ graph TD
 
         subgraph MIDDLEWARE["Middleware"]
             CAPTIVE_MW["CaptivePortalMiddleware\nredirects Apple/Google/Firefox probes"]
-            CORS["CORS Middleware"]
         end
 
         subgraph ROUTES["Route Modules (16)"]
@@ -283,7 +282,6 @@ graph TD
     APP -->|"REST / SSE / WS\n:8000"| SERVER
 
     SERVER --> CAPTIVE_MW
-    SERVER --> CORS
 
     R_CHAT --> MC
     R_CHAT --> CTX
@@ -591,13 +589,14 @@ The main endpoints. The server has over 100; full interactive docs are at `http:
 | GET | `/api/auth/setup-required` | Whether first-time setup is needed |
 | POST | `/api/auth/setup` | Create the first teacher account |
 | POST | `/api/auth/teacher/login` | Teacher login, returns a session token |
-| POST | `/api/auth/student/signup` | Student sign-up with a 4-digit PIN |
-| POST | `/api/auth/student/login` | Student login with PIN, returns the student's id and profile |
+| POST | `/api/auth/student/signup` | Student sign-up with a 4-digit PIN, returns a session token |
+| POST | `/api/auth/student/login` | Student login with PIN, returns the student's id, profile and a session token (30 days). After 5 wrong PINs the account waits 30 seconds, doubling up to 15 minutes |
+| POST | `/api/auth/student/logout` | End the student's session token |
 
 ### Students & Sessions
 | Method | Endpoint | Description |
 |---|---|---|
-| POST | `/api/students` | Create student |
+| POST | `/api/students` | Create a student without a sign-in (teacher only) |
 | GET | `/api/students` | List all students |
 | GET | `/api/students/{id}/progress` | Mastery, quiz history, session log |
 | POST | `/api/sessions` | Start session |

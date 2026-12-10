@@ -7,11 +7,11 @@ import json
 import traceback
 from typing import AsyncGenerator
 
-from fastapi import APIRouter, HTTPException, Query, Depends, UploadFile, File, Form, Header
+from fastapi import APIRouter, HTTPException, Query, Depends, UploadFile, File, Form
 from fastapi.responses import StreamingResponse
 import io
 
-from app.api.routes.auth import get_current_teacher
+from app.api.routes.auth import Caller, get_caller, get_current_teacher, require_own_student
 from app.api.sse import sse as _sse
 from app.services.student_transfer import build_student_bundle, bundle_to_zip_bytes, import_zip_bytes
 from loguru import logger
@@ -45,8 +45,8 @@ Recent quizzes: {last_10_results}
 
 
 @router.post("")
-async def create_student(body: CreateStudentRequest) -> dict:
-    """Create a new student record."""
+async def create_student(body: CreateStudentRequest, _teacher: dict = Depends(get_current_teacher)) -> dict:
+    """Create a student record without a sign-in (teachers only; students sign up themselves)."""
     return await db.create_student(
         name=body.name,
         age=body.age,
@@ -72,7 +72,7 @@ async def list_students(_teacher: dict = Depends(get_current_teacher)) -> list[d
 
 
 @router.get("/{student_id}/progress")
-async def get_student_progress(student_id: str) -> dict:
+async def get_student_progress(student_id: str = Depends(require_own_student)) -> dict:
     """Return mastery_by_topic, recent_quizzes, sessions, level, last_active."""
     progress = await db.get_student_progress(student_id)
     if progress is None:
@@ -83,7 +83,7 @@ async def get_student_progress(student_id: str) -> dict:
 
 @router.get("/{student_id}/report")
 async def get_student_report(
-    student_id: str,
+    student_id: str = Depends(require_own_student),
     language: str = Query(default="en", description="Language for the AI report output"),
 ) -> StreamingResponse:
     """SSE stream — AI-generated 3-paragraph progress report for teacher use."""
@@ -167,7 +167,7 @@ async def get_student_report(
 
 
 @router.get("/{student_id}")
-async def get_student(student_id: str) -> dict:
+async def get_student(student_id: str = Depends(require_own_student)) -> dict:
     """Return a single student's record plus full topic_mastery list. Raises 404 if not found."""
     student = await db.get_student(student_id)
     if student is None:
@@ -212,24 +212,27 @@ async def import_student_archive(
     file: UploadFile = File(...),
     pin: str = Form(...),
     target_student_id: str | None = Form(None),
-    authorization: str | None = Header(default=None, alias="Authorization"),
+    caller: Caller = Depends(get_caller),
 ) -> dict:
-    """Import a student ZIP archive. Teacher auth optional (for signup vs manage users)."""
-    # Get teacher ID if auth provided, otherwise use "system" for signup imports
-    imported_by = None
-    if authorization:
-        try:
-            from app.api.routes.auth import _teacher_from_token, _bearer_token
-            token = _bearer_token(authorization)
-            teacher = await _teacher_from_token(token)
-            imported_by = teacher.get("id")
-        except Exception:
-            # Auth failed, continue without it (signup case)
-            pass
-    
+    """Import a student ZIP archive.
+
+    Teachers (Manage Users) may restore over an existing student or into a chosen id.
+    Anyone else (the sign-up screen) may only add a student who is not on this device yet,
+    so an archive cannot replace another student's account or work.
+    """
+    teacher = caller.teacher
+    if teacher is None and target_student_id:
+        raise HTTPException(status_code=403, detail="Only a teacher can import into an existing student.")
+
     contents = await file.read()
     try:
-        result = await import_zip_bytes(contents, pin, target_student_id, imported_by=imported_by or "signup")
+        result = await import_zip_bytes(
+            contents,
+            pin,
+            target_student_id,
+            imported_by=teacher["id"] if teacher else "signup",
+            allow_overwrite=teacher is not None,
+        )
         logger.info(f"Import successful for student {result.get('student_id')}")
     except ValueError as exc:
         logger.error(f"Import validation error: {exc}")
@@ -256,6 +259,8 @@ async def delete_student(student_id: str, teacher: dict = Depends(get_current_te
             await conn.execute("DELETE FROM live_class_participants WHERE student_id = ?", (student_id,))
             await conn.execute("DELETE FROM live_participants WHERE student_id = ?", (student_id,))
             await conn.execute("DELETE FROM quiz_results WHERE student_id = ?", (student_id,))
+            await conn.execute("DELETE FROM quiz_answer_keys WHERE student_id = ?", (student_id,))
+            await conn.execute("DELETE FROM student_sessions WHERE student_id = ?", (student_id,))
             await conn.execute("DELETE FROM topic_mastery WHERE student_id = ?", (student_id,))
             await conn.execute("DELETE FROM class_notes WHERE student_id = ?", (student_id,))
             await conn.execute("DELETE FROM materials WHERE student_id = ?", (student_id,))

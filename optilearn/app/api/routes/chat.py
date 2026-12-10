@@ -10,11 +10,12 @@ import json
 import traceback
 from typing import Any, AsyncGenerator
 
-from fastapi import APIRouter, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.responses import StreamingResponse
 from loguru import logger
 from PIL import Image
 
+from app.api.routes.auth import Caller, get_caller
 from app.api.sse import sse as _sse
 from app.core.config import settings
 from app.core.glossary import glossary_prompt_block
@@ -163,13 +164,16 @@ async def tutor_warmup() -> dict:
 
 
 @router.post("/chat")
-async def chat(body: ChatRequest) -> StreamingResponse:
+async def chat(body: ChatRequest, caller: Caller = Depends(get_caller)) -> StreamingResponse:
     """
     Core SSE streaming chat endpoint.
 
     Accepts a student message (and optional image), calls the model, dispatches
     any tool calls, and streams SSE events back to the client.
     """
+    caller.require_student(body.student_id)
+    if await db.get_session_for_student(body.session_id, body.student_id) is None:
+        raise HTTPException(status_code=404, detail="Chat session not found.")
 
     async def event_stream() -> AsyncGenerator[str, None]:
         try:

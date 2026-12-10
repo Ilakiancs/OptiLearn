@@ -115,8 +115,13 @@ def test_another_students_question_cannot_be_checked(api_client, student_id, tea
     (quiz,) = _served(api_client, student_id).json()
     r = api_client.post("/api/auth/student/signup", json={
         "name": "Kumar", "username": "kumar", "pin": "1357", "language": "ta", "grade_level": "5th"})
-    other = r.json()["student_id"]
-    assert _check(api_client, other, quiz["questions"][0]["id"], "1").status_code == 404
+    other, token = r.json()["student_id"], r.json()["token"]
+    as_other = api_client.post("/api/quiz/check", headers={"Authorization": f"Bearer {token}"}, json={
+        "student_id": other, "question_id": quiz["questions"][0]["id"], "answer": "1"})
+    assert as_other.status_code == 404
+    # Nor by sending Amina's id with Kumar's sign-in.
+    assert api_client.post("/api/quiz/check", headers={"Authorization": f"Bearer {token}"}, json={
+        "student_id": student_id, "question_id": quiz["questions"][0]["id"], "answer": "1"}).status_code == 403
 
 
 def test_teacher_quiz_attempt_is_recorded_against_the_quiz(api_client, student_id, teacher_quiz):

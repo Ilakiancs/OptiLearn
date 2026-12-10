@@ -847,5 +847,6 @@
   "Waiting for microphone permission. If no request appeared, open this page in Chrome or Safari.": "මයික්‍රොෆෝන අවසරය සඳහා රැඳී සිටිමින්. ඉල්ලීමක් නොපෙන්වූයේ නම්, මෙම පිටුව Chrome හෝ Safari වලින් විවෘත කරන්න.",
   "Could not check that answer. Please check your connection.": "පිළිතුර පරීක්ෂා කළ නොහැකි විය. කරුණාකර ඔබේ සම්බන්ධතාව පරීක්ෂා කරන්න.",
   "This quiz has changed. Please start it again.": "මෙම ප්‍රශ්නාවලිය වෙනස් වී ඇත. කරුණාකර එය නැවත අරඹන්න.",
-  "Set by the teacher": "ගුරුවරයා විසින් සකසා ඇත"
+  "Set by the teacher": "ගුරුවරයා විසින් සකසා ඇත",
+  "Too many wrong tries. Please wait a few minutes and try again.": "වැරදි උත්සාහයන් වැඩියි. මිනිත්තු කිහිපයක් රැඳී සිට නැවත උත්සාහ කරන්න."
 }

@@ -10,6 +10,8 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { registerSW } from 'virtual:pwa-register'
 import App from './App'
+import { installApiAuth } from './api/client'
+import { forgetStudentSignIn } from './context/AuthContext'
 import { ThemeProvider } from './context/ThemeContext'
 import { I18nProvider } from './i18n'
 import { _setPrompt } from './pwaInstall'
@@ -50,6 +52,13 @@ if (isDesktopMode) {
     },
   })
 }
+
+installApiAuth({
+  onStudentSignedOut() {
+    forgetStudentSignIn()
+    window.location.assign('/')
+  },
+})
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

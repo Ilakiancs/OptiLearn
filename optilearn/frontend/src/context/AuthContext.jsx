@@ -1,8 +1,10 @@
 import { createContext, useContext, useMemo, useState } from 'react'
+import { logoutStudent } from '../api/client'
 
 const AuthContext = createContext(null)
 
 const STUDENT_KEY = 'student_id'
+const STUDENT_TOKEN_KEY = 'student_token'
 const STUDENT_EXPIRY_KEY = 'student_token_expiry'
 const STUDENT_REMEMBERED_KEY = 'student_remembered'
 const TEACHER_TOKEN_KEY = 'teacher_token'
@@ -20,14 +22,21 @@ function readTeacherProfile() {
   }
 }
 
+/* Remove a student's sign-in from this browser (no React state; safe outside components). */
+export function forgetStudentSignIn() {
+  localStorage.removeItem(STUDENT_KEY)
+  localStorage.removeItem(STUDENT_TOKEN_KEY)
+  localStorage.removeItem(STUDENT_EXPIRY_KEY)
+  localStorage.removeItem(STUDENT_REMEMBERED_KEY)
+}
+
 function readStudentId() {
   const id = localStorage.getItem(STUDENT_KEY)
   if (!id) return null
   const expiry = parseInt(localStorage.getItem(STUDENT_EXPIRY_KEY) || '0')
-  if (!expiry || Number.isNaN(expiry) || expiry < Date.now()) {
-    localStorage.removeItem(STUDENT_KEY)
-    localStorage.removeItem(STUDENT_EXPIRY_KEY)
-    localStorage.removeItem(STUDENT_REMEMBERED_KEY)
+  // A sign-in saved before students had tokens can't be used any more: sign in again.
+  if (!localStorage.getItem(STUDENT_TOKEN_KEY) || !expiry || Number.isNaN(expiry) || expiry < Date.now()) {
+    forgetStudentSignIn()
     return null
   }
   return id
@@ -51,9 +60,10 @@ export function AuthProvider({ children }) {
   const [teacherToken, setTeacherToken] = useState(() => readTeacherToken())
   const [teacher, setTeacher] = useState(() => readTeacherToken() ? readTeacherProfile() : null)
 
-  function loginStudent(id) {
+  function loginStudent({ student_id: id, token }) {
     const expiry = Date.now() + STUDENT_TTL
     localStorage.setItem(STUDENT_KEY, id)
+    localStorage.setItem(STUDENT_TOKEN_KEY, token)
     localStorage.setItem(STUDENT_EXPIRY_KEY, String(expiry))
     localStorage.setItem(STUDENT_REMEMBERED_KEY, 'true')
     localStorage.removeItem(TEACHER_TOKEN_KEY)
@@ -75,9 +85,7 @@ export function AuthProvider({ children }) {
     localStorage.setItem(TEACHER_TOKEN_KEY, payload.token)
     localStorage.setItem(TEACHER_PROFILE_KEY, JSON.stringify(profile))
     localStorage.setItem(TEACHER_EXPIRY_KEY, String(expiry))
-    localStorage.removeItem(STUDENT_KEY)
-    localStorage.removeItem(STUDENT_EXPIRY_KEY)
-    localStorage.removeItem(STUDENT_REMEMBERED_KEY)
+    forgetStudentSignIn()
     setTeacherToken(payload.token)
     setTeacher(profile)
     setStudentId(null)
@@ -90,9 +98,8 @@ export function AuthProvider({ children }) {
   }
 
   function clearStudent() {
-    localStorage.removeItem(STUDENT_KEY)
-    localStorage.removeItem(STUDENT_EXPIRY_KEY)
-    localStorage.removeItem(STUDENT_REMEMBERED_KEY)
+    if (localStorage.getItem(STUDENT_TOKEN_KEY)) logoutStudent().catch(() => {})
+    forgetStudentSignIn()
     setStudentId(null)
   }
 

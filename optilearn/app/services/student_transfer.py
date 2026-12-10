@@ -134,7 +134,41 @@ def bundle_to_zip_bytes(bundle: dict[str, Any], password: str) -> bytes:
     return bio.getvalue()
 
 
-async def import_zip_bytes(archive_bytes: bytes, password: str, target_student_id: str | None = None, imported_by: str | None = None) -> dict[str, Any]:
+async def _assert_nothing_replaced(conn, dest_id: str, username: str | None, archive: dict[str, list]) -> None:
+    """Refuse an import that would overwrite rows that already exist on this device.
+
+    The import writes with INSERT OR REPLACE, so an archive carrying someone else's
+    student id, username, or a session/material id could take over their account or work.
+    """
+    conflict = "This student is already on this device. Ask your teacher to import the file from Manage Users."
+    cur = await conn.execute(
+        "SELECT 1 FROM students WHERE id = ? OR (? IS NOT NULL AND lower(username) = lower(?)) LIMIT 1",
+        (dest_id, username, username),
+    )
+    if await cur.fetchone():
+        raise ValueError(conflict)
+    if username:
+        cur = await conn.execute("SELECT 1 FROM teachers WHERE lower(username) = lower(?) LIMIT 1", (username,))
+        if await cur.fetchone():
+            raise ValueError("That username is already in use on this device.")
+    for table, ids in archive.items():
+        ids = [i for i in ids if i]
+        for start in range(0, len(ids), 500):
+            chunk = ids[start:start + 500]
+            cur = await conn.execute(
+                f"SELECT 1 FROM {table} WHERE id IN ({','.join('?' * len(chunk))}) LIMIT 1", chunk
+            )
+            if await cur.fetchone():
+                raise ValueError(conflict)
+
+
+async def import_zip_bytes(
+    archive_bytes: bytes,
+    password: str,
+    target_student_id: str | None = None,
+    imported_by: str | None = None,
+    allow_overwrite: bool = True,
+) -> dict[str, Any]:
     """Import a ZIP archive into the DB.
 
     Restores student record, mastery, sessions, and quiz results from the archive.
@@ -145,6 +179,8 @@ async def import_zip_bytes(archive_bytes: bytes, password: str, target_student_i
         password: The PIN/password to decrypt
         target_student_id: Optional override student ID (for admin imports). If not provided, uses ID from archive.
         imported_by: Teacher ID or "signup" for audit trail
+        allow_overwrite: False for imports nobody signed in for: refuse to replace
+            any student, session, message, quiz result, note or material already here.
         
     Returns:
         Dict with `student_id` and `fingerprint`
@@ -187,6 +223,14 @@ async def import_zip_bytes(archive_bytes: bytes, password: str, target_student_i
     
     # Restore the student record and all related data via direct DB inserts
     async with db._get_db() as conn:
+        if not allow_overwrite:
+            await _assert_nothing_replaced(conn, dest_id, (student_data.get("username") or "").strip() or None, {
+                "sessions": [x.get("id") for x in sessions_data],
+                "messages": [m.get("id") for x in sessions_data for m in (x.get("messages") or [])],
+                "quiz_results": [x.get("id") for x in quiz_results_data],
+                "class_notes": [x.get("id") for x in class_notes_data],
+                "materials": [x.get("id") for x in materials_data],
+            })
         # 1. Restore student record (upsert - replace if exists)
         student_data["id"] = dest_id  # Use dest_id to allow overrides
         await conn.execute("""

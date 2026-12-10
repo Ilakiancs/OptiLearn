@@ -12,7 +12,6 @@ from pathlib import Path
 from typing import AsyncGenerator
 
 from fastapi import Depends, FastAPI, HTTPException
-from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from loguru import logger
@@ -24,7 +23,7 @@ from starlette.responses import RedirectResponse
 from app.api.routes import auth, chat, dashboard, feature1, live_class, live_quiz, materials, network, persona, quiz, sessions, settings as settings_routes, students, teacher, teacher_quiz, translate as translate_routes
 from app.api.routes.auth import get_current_admin
 from app.api.routes.feature1 import tts_router
-from app.core.config import settings
+from app.core.config import settings, unknown_env_keys
 from app.services import db, faiss_store, job_manager, model_scheduler, telemetry, tts_client
 from app.services.client_tracker import record_client
 from app.services.dns_server import start_captive_portal, stop_captive_portal
@@ -219,6 +218,9 @@ def _ensure_ssl_cert() -> None:
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     logger.info("OptiLearn starting up…")
+    unused = unknown_env_keys()
+    if unused:
+        logger.warning("Ignoring settings this version no longer uses (remove them from .env): {}", ", ".join(unused))
     load_user_network_settings()
     _ensure_noto_fonts()
     _ensure_ssl_cert()
@@ -314,13 +316,8 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+# No CORS middleware: the app's own pages call the API from the same origin (the Vite
+# dev server proxies /api), so other websites a student opens get no cross-origin access.
 app.add_middleware(CaptivePortalMiddleware)
 
 # ── Routers ────────────────────────────────────────────────────

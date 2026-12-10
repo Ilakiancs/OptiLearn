@@ -130,7 +130,7 @@ optilearn/app/
 │       ├── live_quiz.py    Kahoot-style quiz game engine.
 │       ├── translate.py    Document translation + notes generation.
 │       ├── feature1.py     Material explain/ask/translate + TTS router (tts_router lives here).
-│       ├── auth.py         Student + teacher + admin authentication. Random session tokens (8 hours) for teachers, PIN for students.
+│       ├── auth.py         Student + teacher + admin authentication. Random session tokens: 8 hours for teachers, 30 days for students (PIN sign-in). Routes for one student's work accept that student's token or any teacher's.
 │       ├── students.py     Student CRUD, progress, export/import.
 │       ├── teacher.py      Teacher dashboard data: roster, heatmap, alerts, schedule.
 │       ├── teacher_quiz.py Quiz builder (teacher) and quiz list (student). Two routers in one file.

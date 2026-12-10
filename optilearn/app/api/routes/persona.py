@@ -10,10 +10,11 @@ Flow:
 """
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from loguru import logger
 from pydantic import BaseModel
 
+from app.api.routes.auth import Caller, get_caller
 from app.core.config import settings
 
 router = APIRouter(prefix="/api/persona", tags=["persona"])
@@ -113,11 +114,14 @@ async def list_personas() -> dict:
 
 
 @router.post("/call", response_model=StartCallResponse)
-async def start_persona_call(body: StartCallRequest) -> StartCallResponse:
+async def start_persona_call(body: StartCallRequest, caller: Caller = Depends(get_caller)) -> StartCallResponse:
     """
     Return the hosted BEY agent URL for the chosen persona.
-    bey.chat/{agent_id} is publicly accessible — no login required.
+    bey.chat/{agent_id} itself needs no login, but calls use the classroom's BEY
+    account, so only signed-in students and teachers get the link.
     """
+    if caller.teacher is None and caller.student_id is None:
+        raise HTTPException(status_code=401, detail="Please sign in again.")
     if not settings.BEY_API_KEY:
         raise HTTPException(status_code=503, detail="Persona chat is only available in online mode.")
 

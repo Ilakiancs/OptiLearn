@@ -10,7 +10,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from app.api.routes.auth import get_current_teacher
+from app.api.routes.auth import Caller, get_caller, get_current_teacher
 from app.services import db
 
 router = APIRouter(prefix="/api/teacher/quiz", tags=["teacher-quiz"])
@@ -82,13 +82,18 @@ async def get_teacher_quiz(
 
 
 @student_router.get("")
-async def list_student_quizzes(subject: str | None = None, student_id: str | None = None) -> list[dict]:
+async def list_student_quizzes(
+    subject: str | None = None,
+    student_id: str | None = None,
+    caller: Caller = Depends(get_caller),
+) -> list[dict]:
     """Return quizzes assigned to a student, without their answers (#59).
 
     The answers are kept server-side for /api/quiz/check and /api/quiz/submit.
     """
     if not student_id:
         raise HTTPException(status_code=422, detail="student_id is required.")
+    caller.require_student(student_id)
     if await db.get_student(student_id) is None:
         raise HTTPException(status_code=404, detail="Student not found.")
     if subject:

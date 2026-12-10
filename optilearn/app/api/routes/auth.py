@@ -1,22 +1,28 @@
 """
 app/api/routes/auth.py — Offline authentication for teachers and students.
 
-Teachers authenticate with username + password and receive a Bearer JWT stored
-in teacher_sessions. Students use a PIN-based login; the PIN is visible to
-the teacher so they can help students who forget it.
+Teachers sign in with username + password, students with username + PIN. Both get a
+random Bearer token (teacher_sessions: 8 hours, student_sessions: 30 days). The PIN
+stays visible to admin teachers so they can help students who forget it.
 
 Setup flow: /api/auth/setup-required → /api/auth/setup (first admin creation)
-Teacher flow: POST /api/auth/teacher/login → Bearer token
-Student flow: POST /api/auth/student/login → {student_id, token}
+Teacher flow: POST /api/auth/teacher/login → {token, ...}
+Student flow: POST /api/auth/student/login → {student_id, token, ...}
+
+Routes that read or change one student's work depend on get_caller and call
+Caller.require_student(student_id): that student, or any signed-in teacher.
 """
 from __future__ import annotations
 
+import math
 import re
 import secrets
+import time
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 import bcrypt
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, status
 from pydantic import BaseModel, Field
 
 from app.core.grades import VALID_GRADE_LEVELS
@@ -25,6 +31,7 @@ from app.services import db
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 SESSION_HOURS = 8
+STUDENT_SESSION_DAYS = 30
 _USERNAME_RE = re.compile(r"^[a-zA-Z0-9_][a-zA-Z0-9_.-]{1,30}[a-zA-Z0-9_]$")
 
 
@@ -158,6 +165,108 @@ async def get_current_admin(teacher: dict = Depends(get_current_teacher)) -> dic
     return teacher
 
 
+@dataclass(frozen=True)
+class Caller:
+    """Who sent a request: a signed-in teacher, a signed-in student, or nobody."""
+
+    teacher: dict | None = None
+    student_id: str | None = None
+
+    def require_student(self, student_id: str | None) -> None:
+        """Allow the student themselves or any teacher; refuse everyone else."""
+        if self.teacher is not None:
+            return
+        if self.student_id is None:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Please sign in again.")
+        if not student_id or student_id != self.student_id:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="You can only open your own work.")
+
+
+async def get_caller(authorization: str | None = Header(default=None, alias="Authorization")) -> Caller:
+    """FastAPI dependency: resolve the Bearer token to a teacher or a student, if any."""
+    scheme, _, token = (authorization or "").partition(" ")
+    token = token.strip()
+    if scheme.lower() != "bearer" or not token:
+        return Caller()
+    teacher = await db.get_teacher_by_session(token)
+    if teacher is not None:
+        return Caller(teacher=teacher)
+    return Caller(student_id=await db.get_student_id_by_session(token))
+
+
+async def require_own_student(student_id: str, caller: Caller = Depends(get_caller)) -> str:
+    """Dependency for routes with student_id in the path or query."""
+    caller.require_student(student_id)
+    return student_id
+
+
+class _LoginThrottle:
+    """Slows down PIN and password guessing.
+
+    A PIN has only 10,000 values, so without a limit a script on the classroom network
+    could try them all in minutes. After `free_tries` wrong tries a key is locked for
+    30 seconds, doubling with every further wrong try up to 15 minutes. State is in
+    memory: a restart clears it, which is fine for a single classroom server.
+    """
+
+    BASE_LOCK_SECONDS = 30
+    MAX_LOCK_SECONDS = 15 * 60
+    MAX_KEYS = 10_000
+
+    def __init__(self, free_tries: int) -> None:
+        self.free_tries = free_tries
+        self._failures: dict[str, tuple[int, float]] = {}
+
+    def check(self, key: str) -> None:
+        _, locked_until = self._failures.get(key, (0, 0.0))
+        wait = locked_until - time.monotonic()
+        if wait > 0:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Too many wrong tries. Please wait a few minutes and try again.",
+                headers={"Retry-After": str(math.ceil(wait))},
+            )
+
+    def failed(self, key: str) -> None:
+        now = time.monotonic()
+        if len(self._failures) >= self.MAX_KEYS:
+            self._failures = {k: v for k, v in self._failures.items() if v[1] > now}
+        count = self._failures.get(key, (0, 0.0))[0] + 1
+        locked_until = 0.0
+        if count >= self.free_tries:
+            extra = count - self.free_tries
+            locked_until = now + min(self.BASE_LOCK_SECONDS * 2 ** min(extra, 10), self.MAX_LOCK_SECONDS)
+        self._failures[key] = (count, locked_until)
+
+    def succeeded(self, key: str) -> None:
+        self._failures.pop(key, None)
+
+    def reset(self) -> None:
+        self._failures.clear()
+
+
+# Per account: 5 wrong tries. Per device: 30, so one PIN can't be tried on every username.
+_account_throttle = _LoginThrottle(free_tries=5)
+_device_throttle = _LoginThrottle(free_tries=30)
+
+
+def _client_key(request: Request) -> str:
+    return f"ip:{request.client.host if request.client else 'unknown'}"
+
+
+def _check_throttle(request: Request, username: str) -> tuple[str, str]:
+    account, device = f"user:{_clean_username(username)}", _client_key(request)
+    _account_throttle.check(account)
+    _device_throttle.check(device)
+    return account, device
+
+
+async def _create_student_session(student_id: str) -> str:
+    token = secrets.token_hex(32)
+    await db.create_student_session(token, student_id, datetime.utcnow() + timedelta(days=STUDENT_SESSION_DAYS))
+    return token
+
+
 async def _username_available_for_student(username: str) -> bool:
     teachers = await db.list_teachers(include_inactive=True)
     return (
@@ -230,10 +339,18 @@ async def setup_first_admin(body: SetupRequest) -> dict:
 
 
 @router.post("/teacher/login")
-async def teacher_login(body: TeacherLoginRequest) -> dict:
+async def teacher_login(body: TeacherLoginRequest, request: Request) -> dict:
+    account, device = _check_throttle(request, body.username)
     teacher = await db.get_teacher_by_username(body.username)
-    if teacher is None or not _verify_secret(body.password, teacher.get("password_hash")):
+    # The sign-in form tries teacher sign-in first for every username, so a username
+    # that is not a teacher is not a wrong guess; the student sign-in counts it.
+    if teacher is None:
         raise HTTPException(status_code=401, detail="Those details did not match.")
+    if not _verify_secret(body.password, teacher.get("password_hash")):
+        _account_throttle.failed(account)
+        _device_throttle.failed(device)
+        raise HTTPException(status_code=401, detail="Those details did not match.")
+    _account_throttle.succeeded(account)
     return await _create_login_session(teacher)
 
 
@@ -256,12 +373,17 @@ async def teacher_me(teacher: dict = Depends(get_current_teacher)) -> dict:
 @router.post("/teacher/change-password")
 async def teacher_change_password(
     body: TeacherPasswordChangeRequest,
+    request: Request,
     authorization: str | None = Header(default=None, alias="Authorization"),
 ) -> dict:
     token = _bearer_token(authorization)
     teacher = await _teacher_from_token(token)
+    account, device = _check_throttle(request, teacher.get("username") or teacher["id"])
     if not _verify_secret(body.current_password, teacher.get("password_hash")):
+        _account_throttle.failed(account)
+        _device_throttle.failed(device)
         raise HTTPException(status_code=401, detail="Those details did not match.")
+    _account_throttle.succeeded(account)
     if body.new_password != body.confirm_password:
         raise HTTPException(status_code=422, detail="New passwords do not match.")
     _validate_password(body.new_password)
@@ -369,17 +491,27 @@ async def student_signup(body: StudentSignupRequest) -> dict:
         grade_level=body.grade_level,
     )
     await db.update_last_active(student["id"])
-    return {"student_id": student["id"], "name": student["name"], "username": student["username"]}
+    return {
+        "student_id": student["id"],
+        "name": student["name"],
+        "username": student["username"],
+        "token": await _create_student_session(student["id"]),
+    }
 
 
 @router.post("/student/login")
-async def student_login(body: StudentLoginRequest) -> dict:
+async def student_login(body: StudentLoginRequest, request: Request) -> dict:
+    account, device = _check_throttle(request, body.username)
     student = await db.get_student_by_username(body.username)
     if student is None or not _verify_secret(body.pin, student.get("password_hash")):
+        _account_throttle.failed(account)
+        _device_throttle.failed(device)
         raise HTTPException(status_code=401, detail="That PIN did not match.")
+    _account_throttle.succeeded(account)
     await db.update_last_active(student["id"])
     return {
         "student_id": student["id"],
+        "token": await _create_student_session(student["id"]),
         "name": student.get("name"),
         "language": student.get("language"),
         "grade_level": student.get("grade_level"),
@@ -387,15 +519,35 @@ async def student_login(body: StudentLoginRequest) -> dict:
     }
 
 
+@router.post("/student/logout")
+async def student_logout(authorization: str | None = Header(default=None, alias="Authorization")) -> dict:
+    await db.delete_student_session(_bearer_token(authorization))
+    return {"success": True}
+
+
 @router.post("/student/change-pin")
-async def student_change_pin(body: StudentChangePinRequest) -> dict:
+async def student_change_pin(
+    body: StudentChangePinRequest,
+    request: Request,
+    caller: Caller = Depends(get_caller),
+    authorization: str | None = Header(default=None, alias="Authorization"),
+) -> dict:
+    caller.require_student(body.student_id)
     _validate_pin(body.new_pin)
     if body.new_pin != body.confirm_pin:
         raise HTTPException(status_code=422, detail="PINs do not match.")
     student = await db.get_student(body.student_id)
-    if student is None or not _verify_secret(body.current_pin, student.get("password_hash")):
+    if student is None:
+        raise HTTPException(status_code=404, detail="Student not found.")
+    account, device = _check_throttle(request, student.get("username") or student["id"])
+    if not _verify_secret(body.current_pin, student.get("password_hash")):
+        _account_throttle.failed(account)
+        _device_throttle.failed(device)
         raise HTTPException(status_code=401, detail="That PIN did not match.")
+    _account_throttle.succeeded(account)
     await db.reset_student_pin(body.student_id, _hash_secret(body.new_pin), body.new_pin)
+    keep = _bearer_token(authorization) if caller.student_id == body.student_id else None
+    await db.invalidate_student_sessions(body.student_id, keep_token=keep)
     return {"success": True}
 
 
@@ -414,6 +566,8 @@ async def admin_reset_student_pin(
     student = await db.reset_student_pin(student_id, _hash_secret(body.new_pin), body.new_pin)
     if student is None:
         raise HTTPException(status_code=404, detail="Student not found.")
+    await db.invalidate_student_sessions(student_id)
+    _account_throttle.succeeded(f"user:{_clean_username(student.get('username') or '')}")
     return {"success": True, "new_pin": body.new_pin, "student": student}
 
 

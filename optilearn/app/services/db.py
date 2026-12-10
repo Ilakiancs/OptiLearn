@@ -71,6 +71,15 @@ CREATE TABLE IF NOT EXISTS teacher_sessions (
     FOREIGN KEY (teacher_id) REFERENCES teachers(id)
 );
 
+-- Sign-in tokens for students (30 days, like the browser keeps the sign-in).
+CREATE TABLE IF NOT EXISTS student_sessions (
+    token      TEXT PRIMARY KEY,
+    student_id TEXT NOT NULL,
+    created_at TEXT DEFAULT (datetime('now')),
+    expires_at TEXT NOT NULL,
+    FOREIGN KEY (student_id) REFERENCES students(id)
+);
+
 CREATE TABLE IF NOT EXISTS sessions (
     id             TEXT PRIMARY KEY,
     student_id     TEXT REFERENCES students(id),
@@ -183,6 +192,7 @@ CREATE INDEX IF NOT EXISTS idx_materials_student  ON materials(student_id);
 CREATE INDEX IF NOT EXISTS idx_tquiz_assigned     ON teacher_quizzes(assigned_to);
 CREATE INDEX IF NOT EXISTS idx_teacher_sessions_teacher ON teacher_sessions(teacher_id);
 CREATE INDEX IF NOT EXISTS idx_teacher_sessions_expiry  ON teacher_sessions(expires_at);
+CREATE INDEX IF NOT EXISTS idx_student_sessions_student ON student_sessions(student_id);
 
 CREATE TABLE IF NOT EXISTS scheduled_classes (
     id          TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(8)))),
@@ -831,14 +841,52 @@ async def close_stale_live_classes() -> int:
 
 
 async def purge_expired_sessions() -> int:
-    """Delete all expired teacher sessions. Returns the number of rows deleted."""
+    """Delete expired teacher and student sign-ins. Returns the number of rows deleted."""
+    now = datetime.utcnow().isoformat() + "Z"
+    async with _get_db() as db:
+        teachers = await db.execute("DELETE FROM teacher_sessions WHERE expires_at <= ?", (now,))
+        students = await db.execute("DELETE FROM student_sessions WHERE expires_at <= ?", (now,))
+        await db.commit()
+        return teachers.rowcount + students.rowcount
+
+
+async def create_student_session(token: str, student_id: str, expires_at: datetime) -> None:
+    async with _get_db() as db:
+        await db.execute(
+            "INSERT INTO student_sessions (token, student_id, created_at, expires_at) VALUES (?, ?, ?, ?)",
+            (token, student_id, datetime.utcnow().isoformat() + "Z", expires_at.isoformat() + "Z"),
+        )
+        await db.commit()
+
+
+async def get_student_id_by_session(token: str) -> str | None:
     now = datetime.utcnow().isoformat() + "Z"
     async with _get_db() as db:
         cursor = await db.execute(
-            "DELETE FROM teacher_sessions WHERE expires_at <= ?", (now,)
+            """
+            SELECT s.student_id FROM student_sessions s JOIN students st ON st.id = s.student_id
+            WHERE s.token = ? AND s.expires_at > ?
+            """,
+            (token, now),
+        )
+        row = await cursor.fetchone()
+    return row["student_id"] if row else None
+
+
+async def delete_student_session(token: str) -> None:
+    async with _get_db() as db:
+        await db.execute("DELETE FROM student_sessions WHERE token = ?", (token,))
+        await db.commit()
+
+
+async def invalidate_student_sessions(student_id: str, keep_token: str | None = None) -> None:
+    """Sign a student out everywhere (after a PIN change or reset), optionally keeping one sign-in."""
+    async with _get_db() as db:
+        await db.execute(
+            "DELETE FROM student_sessions WHERE student_id = ? AND token IS NOT ?",
+            (student_id, keep_token),
         )
         await db.commit()
-        return cursor.rowcount
 
 
 async def create_teacher_session(token: str, teacher_id: str, expires_at: datetime) -> None:
@@ -1882,22 +1930,6 @@ async def get_feature1_sessions(student_id: str) -> list[dict[str, Any]]:
         )
         rows = await cursor.fetchall()
     return [_row_to_dict(r) for r in rows]
-
-
-async def get_feature1_session(student_id: str, material_id: str) -> dict[str, Any] | None:
-    """Return one saved Translate & Learn session for one student."""
-    async with _get_db() as db:
-        cursor = await db.execute(
-            """
-            SELECT *
-            FROM materials
-            WHERE id = ?
-              AND student_id = ?
-            """,
-            (material_id, student_id),
-        )
-        row = await cursor.fetchone()
-    return _row_to_dict(row) if row else None
 
 
 async def get_materials_by_subject(subject: str) -> list[dict[str, Any]]:

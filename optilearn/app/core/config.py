@@ -22,6 +22,10 @@ class Settings(BaseSettings):
         env_file=_env_file,
         env_file_encoding="utf-8",
         case_sensitive=True,
+        # A setting removed in a newer version (OLLAMA_MODEL, LATENCY_THRESHOLD_MS...)
+        # stays in a teacher's existing .env. Ignore it instead of refusing to start;
+        # unknown_env_keys() lists them so startup can say so.
+        extra="ignore",
     )
 
     # Model backend
@@ -97,6 +101,17 @@ class Settings(BaseSettings):
     HTTPS_PORT: int = 8443
     SSL_CERT_PATH: str = "./data/ssl/cert.pem"
     SSL_KEY_PATH: str = "./data/ssl/key.pem"
+
+
+def unknown_env_keys(env_file: str | None = None) -> list[str]:
+    """Settings in the .env file that this version does not use."""
+    path = env_file or _env_file
+    try:
+        lines = open(path, encoding="utf-8").read().splitlines()
+    except OSError:
+        return []
+    keys = {line.split("=", 1)[0].strip() for line in lines if "=" in line and not line.lstrip().startswith("#")}
+    return sorted(keys - set(Settings.model_fields))
 
 
 # Singleton — import this in all other modules
