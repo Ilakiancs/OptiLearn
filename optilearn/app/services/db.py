@@ -159,6 +159,24 @@ CREATE TABLE IF NOT EXISTS teacher_quizzes (
     created_at  TEXT DEFAULT (datetime('now'))
 );
 
+-- Answer keys for the quiz questions a student was served (#59). The browser gets the
+-- questions without answers; /api/quiz/check and /api/quiz/submit grade from here.
+-- student_answer is the first answer checked, kept so a student cannot try a wrong
+-- answer to see the right one. question_id is a uuid for tutor-chat questions and
+-- tq:<quiz id>:<index> for a teacher quiz.
+CREATE TABLE IF NOT EXISTS quiz_answer_keys (
+    question_id    TEXT NOT NULL,
+    student_id     TEXT NOT NULL,
+    quiz_id        TEXT,
+    question       TEXT NOT NULL,
+    answer         TEXT NOT NULL,
+    explanation    TEXT DEFAULT '',
+    student_answer TEXT,
+    submitted      INTEGER DEFAULT 0,
+    created_at     TEXT DEFAULT (datetime('now')),
+    PRIMARY KEY (question_id, student_id)
+);
+
 CREATE INDEX IF NOT EXISTS idx_messages_session   ON messages(session_id);
 CREATE INDEX IF NOT EXISTS idx_materials_subject  ON materials(subject);
 CREATE INDEX IF NOT EXISTS idx_materials_student  ON materials(student_id);
@@ -1927,6 +1945,97 @@ async def get_teacher_quizzes_by_subject(subject: str, student_id: str) -> list[
                 continue
         result.append(d)
     return result
+
+
+async def store_quiz_keys(student_id: str, keys: list[dict[str, Any]]) -> None:
+    """Keep the answers to the questions just served to a student.
+
+    Each key has question_id, question, answer and optionally quiz_id and explanation.
+    Serving a question again updates its answer but keeps an answer already checked.
+    """
+    if not keys:
+        return
+    async with _get_db() as db:
+        await db.executemany(
+            """
+            INSERT INTO quiz_answer_keys (question_id, student_id, quiz_id, question, answer, explanation)
+            VALUES (?, ?, ?, ?, ?, ?)
+            ON CONFLICT(question_id, student_id) DO UPDATE SET
+                quiz_id = excluded.quiz_id,
+                question = excluded.question,
+                answer = excluded.answer,
+                explanation = excluded.explanation
+            """,
+            [
+                (
+                    k["question_id"],
+                    student_id,
+                    k.get("quiz_id"),
+                    k["question"],
+                    k["answer"],
+                    k.get("explanation") or "",
+                )
+                for k in keys
+            ],
+        )
+        await db.commit()
+
+
+async def lock_quiz_answer(student_id: str, question_id: str, answer: str) -> dict[str, Any] | None:
+    """Record a student's answer to one question and return its key, or None if unknown.
+
+    The first answer is kept until the quiz is submitted. Checking a question from a
+    submitted quiz starts a new attempt at it (a retake).
+    """
+    async with _get_db() as db:
+        await db.execute(
+            """
+            UPDATE quiz_answer_keys
+               SET student_answer = ?, submitted = 0
+             WHERE question_id = ? AND student_id = ?
+               AND (student_answer IS NULL OR submitted = 1)
+            """,
+            (answer, question_id, student_id),
+        )
+        await db.commit()
+        cursor = await db.execute(
+            "SELECT * FROM quiz_answer_keys WHERE question_id = ? AND student_id = ?",
+            (question_id, student_id),
+        )
+        row = await cursor.fetchone()
+    return _row_to_dict(row) if row else None
+
+
+async def get_quiz_keys(student_id: str, question_ids: list[str]) -> dict[str, dict[str, Any]]:
+    """Return this student's answer keys for the given questions, by question id."""
+    if not question_ids:
+        return {}
+    placeholders = ",".join("?" for _ in question_ids)
+    async with _get_db() as db:
+        cursor = await db.execute(
+            f"SELECT * FROM quiz_answer_keys WHERE student_id = ? AND question_id IN ({placeholders})",
+            (student_id, *question_ids),
+        )
+        rows = await cursor.fetchall()
+    return {row["question_id"]: _row_to_dict(row) for row in rows}
+
+
+async def mark_quiz_keys_submitted(student_id: str, question_ids: list[str]) -> bool:
+    """Mark questions as submitted. False if any was already submitted (a double submit)."""
+    placeholders = ",".join("?" for _ in question_ids)
+    async with _get_db() as db:
+        cursor = await db.execute(
+            f"""
+            UPDATE quiz_answer_keys SET submitted = 1
+             WHERE student_id = ? AND submitted = 0 AND question_id IN ({placeholders})
+            """,
+            (student_id, *question_ids),
+        )
+        if cursor.rowcount != len(question_ids):
+            await db.rollback()
+            return False
+        await db.commit()
+    return True
 
 
 async def create_scheduled_class(

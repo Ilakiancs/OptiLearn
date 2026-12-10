@@ -83,13 +83,37 @@ async def get_teacher_quiz(
 
 @student_router.get("")
 async def list_student_quizzes(subject: str | None = None, student_id: str | None = None) -> list[dict]:
-    """Return quizzes assigned to a student without exposing teacher management APIs."""
+    """Return quizzes assigned to a student, without their answers (#59).
+
+    The answers are kept server-side for /api/quiz/check and /api/quiz/submit.
+    """
     if not student_id:
         raise HTTPException(status_code=422, detail="student_id is required.")
+    if await db.get_student(student_id) is None:
+        raise HTTPException(status_code=404, detail="Student not found.")
     if subject:
         quizzes = await db.get_teacher_quizzes_by_subject(subject, student_id)
     else:
         quizzes = await db.get_teacher_quizzes_for_student(student_id)
-    for q in quizzes:
-        q["question_count"] = len(q.get("questions", []))
+
+    keys: list[dict] = []
+    for quiz in quizzes:
+        public_questions = []
+        for index, q in enumerate(quiz.get("questions", [])):
+            question_id = f"tq:{quiz['id']}:{index}"
+            keys.append({
+                "question_id": question_id,
+                "quiz_id": quiz["id"],
+                "question": q.get("question", ""),
+                "answer": q.get("correct_answer", ""),
+                "explanation": q.get("explanation", ""),
+            })
+            public_questions.append({
+                "id": question_id,
+                "question": q.get("question", ""),
+                "options": q.get("options", []),
+            })
+        quiz["questions"] = public_questions
+        quiz["question_count"] = len(public_questions)
+    await db.store_quiz_keys(student_id, keys)
     return quizzes

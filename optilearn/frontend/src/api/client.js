@@ -203,6 +203,16 @@ export function uploadImage(file) {
   return request('/api/upload-image', { method: 'POST', body: form })
 }
 
+// Check one answer as soon as it is given. The server keeps the answer key and the
+// first answer, and returns { answer, correct, correct_answer, explanation }.
+export function checkQuizAnswer({ student_id, question_id, answer }) {
+  return request('/api/quiz/check', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ student_id, question_id, answer }),
+  })
+}
+
 export function submitQuiz({ student_id, session_id, topic, answers }) {
   return request('/api/quiz/submit', {
     method: 'POST',
