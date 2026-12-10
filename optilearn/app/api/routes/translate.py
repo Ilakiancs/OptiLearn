@@ -13,12 +13,10 @@ Routes:
 from __future__ import annotations
 
 import asyncio
-import html
 import json
 import re
 import uuid
 from datetime import datetime
-from pathlib import Path
 from typing import AsyncGenerator
 from urllib.parse import quote
 
@@ -41,6 +39,7 @@ from app.core.study_notes import (
     notes_need_more_coverage,
     summary_section_instruction,
 )
+from app.core.pdf_fonts import load_pdf_fonts, mixed_markup
 from app.core.text_formatting import normalize_ai_output
 from app.api.sse import sse as _sse
 from app.services import db, faiss_store, generated_cache, job_manager
@@ -1294,8 +1293,6 @@ def _render_notes_pdf(
         from reportlab.lib.pagesizes import A4
         from reportlab.lib.styles import ParagraphStyle
         from reportlab.lib.units import mm
-        from reportlab.pdfbase import pdfmetrics
-        from reportlab.pdfbase.ttfonts import TTFont
         from reportlab.platypus import (
             HRFlowable, ListFlowable, ListItem,
             Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle,
@@ -1303,46 +1300,13 @@ def _render_notes_pdf(
     except ImportError as exc:
         raise HTTPException(status_code=500, detail="PDF library not available.") from exc
 
-    app_root = Path(__file__).resolve().parents[3]
-    fonts_dir = app_root / "data" / "fonts"
+    # One font per paragraph drops text: script fonts have no Latin letters and
+    # NotoSans has no Sinhala or Tamil (#56). mixed_markup() picks a font per run.
+    fonts = load_pdf_fonts(target_language)
+    base_font, bold_font = fonts.regular, fonts.bold
 
-    _SCRIPT_FONTS = {
-        "si": "NotoSansSinhala-Regular.ttf",
-        "ta": "NotoSansTamil-Regular.ttf",
-        "ar": "NotoSansArabic-Regular.ttf",
-        "fa": "NotoSansArabic-Regular.ttf",
-        "ur": "NotoSansArabic-Regular.ttf",
-        "am": "NotoSansEthiopic-Regular.ttf",
-        "ti": "NotoSansEthiopic-Regular.ttf",
-        "hi": "NotoSansDevanagari-Regular.ttf",
-        "mr": "NotoSansDevanagari-Regular.ttf",
-        "ne": "NotoSansDevanagari-Regular.ttf",
-        "bn": "NotoSansBengali-Regular.ttf",
-        "my": "NotoSansMyanmar-Regular.ttf",
-        "th": "NotoSansThai-Regular.ttf",
-    }
-
-    def _try_register(font_name: str, font_path: Path) -> bool:
-        try:
-            if font_path.exists() and font_name not in pdfmetrics.getRegisteredFontNames():
-                pdfmetrics.registerFont(TTFont(font_name, str(font_path)))
-            return font_path.exists()
-        except Exception:
-            logger.warning("Could not register PDF font: {}", font_path)
-            return False
-
-    base_font = "Helvetica"
-    bold_font = "Helvetica-Bold"
-    if _try_register("NotoSans", fonts_dir / "NotoSans-Regular.ttf"):
-        base_font = "NotoSans"
-    if _try_register("NotoSans-Bold", fonts_dir / "NotoSans-Bold.ttf"):
-        bold_font = "NotoSans-Bold"
-
-    script_file = _SCRIPT_FONTS.get(target_language)
-    if script_file:
-        script_font_name = f"NotoScript-{target_language}"
-        if _try_register(script_font_name, fonts_dir / script_file):
-            base_font = script_font_name
+    def _p(text: str, style, *, bold: bool = False):
+        return Paragraph(mixed_markup(text, fonts, bold=bold), style)
 
     is_rtl = target_language in {"ar", "fa", "ur", "he"}
     text_align = TA_RIGHT if is_rtl else TA_LEFT
@@ -1365,10 +1329,10 @@ def _render_notes_pdf(
     )
 
     header_table = Table([[
-        Paragraph("OptiLearn", ParagraphStyle("hl", fontName=bold_font, fontSize=10, textColor=white)),
-        Paragraph(
+        _p("OptiLearn", ParagraphStyle("hl", fontName=bold_font, fontSize=10, textColor=white, shaping=1), bold=True),
+        _p(
             "Study Notes" if content_type == "notes" else "Class Transcript",
-            ParagraphStyle("hr", fontName=base_font, fontSize=10, textColor=white, alignment=TA_RIGHT),
+            ParagraphStyle("hr", fontName=base_font, fontSize=10, textColor=white, alignment=TA_RIGHT, shaping=1),
         ),
     ]], colWidths=[83 * mm, 83 * mm])
     header_table.setStyle(TableStyle([
@@ -1377,18 +1341,18 @@ def _render_notes_pdf(
         ("LEFTPADDING", (0, 0), (0, -1), 8), ("RIGHTPADDING", (-1, 0), (-1, -1), 8),
     ]))
 
-    title_style    = ParagraphStyle("title",    fontName=bold_font, fontSize=22, leading=28, textColor=HexColor("#202124"), spaceAfter=5,  alignment=text_align)
-    subtitle_style = ParagraphStyle("subtitle", fontName=base_font, fontSize=10, leading=15, textColor=HexColor("#5f6368"), spaceAfter=14, alignment=text_align)
-    body_style     = ParagraphStyle("body",     fontName=base_font, fontSize=11, leading=19, textColor=HexColor("#202124"), spaceAfter=6,  alignment=text_align)
-    heading_style  = ParagraphStyle("heading",  fontName=bold_font, fontSize=13, leading=18, textColor=HexColor("#202124"), spaceBefore=10, spaceAfter=4, alignment=text_align)
-    bullet_style   = ParagraphStyle("bullet",   fontName=base_font, fontSize=11, leading=18, textColor=HexColor("#202124"), leftIndent=14, spaceAfter=3, alignment=text_align)
-    footer_style   = ParagraphStyle("footer",   fontName=base_font, fontSize=8,  textColor=HexColor("#9aa0a6"), alignment=TA_CENTER)
+    title_style    = ParagraphStyle("title",    fontName=bold_font, fontSize=22, leading=28, textColor=HexColor("#202124"), spaceAfter=5,  alignment=text_align, shaping=1)
+    subtitle_style = ParagraphStyle("subtitle", fontName=base_font, fontSize=10, leading=15, textColor=HexColor("#5f6368"), spaceAfter=14, alignment=text_align, shaping=1)
+    body_style     = ParagraphStyle("body",     fontName=base_font, fontSize=11, leading=19, textColor=HexColor("#202124"), spaceAfter=6,  alignment=text_align, shaping=1)
+    heading_style  = ParagraphStyle("heading",  fontName=bold_font, fontSize=13, leading=18, textColor=HexColor("#202124"), spaceBefore=10, spaceAfter=4, alignment=text_align, shaping=1)
+    bullet_style   = ParagraphStyle("bullet",   fontName=base_font, fontSize=11, leading=18, textColor=HexColor("#202124"), leftIndent=14, spaceAfter=3, alignment=text_align, shaping=1)
+    footer_style   = ParagraphStyle("footer",   fontName=base_font, fontSize=8,  textColor=HexColor("#9aa0a6"), alignment=TA_CENTER, shaping=1)
 
     story = [
         header_table,
         Spacer(1, 6 * mm),
-        Paragraph(html.escape(title), title_style),
-        Paragraph(html.escape(subtitle), subtitle_style),
+        _p(title, title_style, bold=True),
+        _p(subtitle, subtitle_style),
         HRFlowable(width="100%", thickness=1, color=HexColor("#dadce0"), spaceAfter=6 * mm),
     ]
 
@@ -1398,23 +1362,23 @@ def _render_notes_pdf(
             if not line:
                 story.append(Spacer(1, 3 * mm))
             elif line.startswith("## "):
-                story.append(Paragraph(html.escape(line[3:]), heading_style))
+                story.append(_p(line[3:], heading_style, bold=True))
             elif line.startswith("# "):
-                story.append(Paragraph(html.escape(line[2:]), heading_style))
+                story.append(_p(line[2:], heading_style, bold=True))
             elif line.startswith("- ") or line.startswith("* "):
-                story.append(Paragraph(f"&#8226; {html.escape(line[2:])}", bullet_style))
+                story.append(_p(f"\u2022 {line[2:]}", bullet_style))
             else:
-                story.append(Paragraph(html.escape(line), body_style))
+                story.append(_p(line, body_style))
     else:
         for para in content_text.split("\n\n"):
             para = para.strip()
             if para:
-                story.append(Paragraph(html.escape(para), body_style))
+                story.append(_p(para, body_style))
 
     story.extend([
         Spacer(1, 8 * mm),
         HRFlowable(width="100%", thickness=1, color=HexColor("#dadce0"), spaceBefore=4 * mm, spaceAfter=3 * mm),
-        Paragraph("Generated by OptiLearn | Opti5 Labs", footer_style),
+        _p("Generated by OptiLearn | Opti5 Labs", footer_style),
     ])
 
     doc.build(story)

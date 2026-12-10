@@ -45,6 +45,8 @@ function Field({ label, hint, children, status }) {
   )
 }
 
+export const SIGNIN_NOTICE_KEY = 'signin_notice'
+
 export default function HomeScreen() {
   const navigate = useNavigate()
   const location = useLocation()
@@ -65,12 +67,21 @@ export default function HomeScreen() {
   const [importModal, setImportModal] = useState(false)
   const [importSuccess, setImportSuccess] = useState(false)
 
+  // A one-time notice left by another screen, such as StudentLayout when the account was deleted.
+  const [signinNotice] = useState(() => sessionStorage.getItem(SIGNIN_NOTICE_KEY))
+  useEffect(() => {
+    sessionStorage.removeItem(SIGNIN_NOTICE_KEY)
+  }, [])
+
   const sessionMessage = useMemo(() => {
+    if (signinNotice === 'account_removed') {
+      return tk('This student account is no longer available. Please ask your teacher, or sign in with another account.')
+    }
     const params = new URLSearchParams(location.search)
     return params.get('reason') === 'session_expired'
       ? tk('Session expired. Please sign in again.')
       : ''
-  }, [location.search])
+  }, [location.search, signinNotice])
 
   useEffect(() => {
     getSetupRequired()

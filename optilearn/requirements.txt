@@ -84,7 +84,10 @@ beautifulsoup4>=4.12.0
 PyMuPDF>=1.24.0
 
 # PDF report generation
-reportlab>=4.2.2
+# uharfbuzz lets ReportLab join Sinhala and Tamil letters with their vowel signs.
+# 4.5.1 is the ReportLab version app/core/pdf_fonts.py was tested with.
+reportlab>=4.5.1
+uharfbuzz>=0.57.0
 
 # Self-signed TLS cert for HTTPS (student microphone over LAN)
 cryptography>=42.0.0
