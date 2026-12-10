@@ -11,15 +11,19 @@ server restarts. POST /api/settings/network-mode to toggle.
 API keys can be updated at runtime via POST /api/settings/api-keys. Changes
 are written to the active .env file and applied immediately to the live
 settings object without requiring a server restart.
+
+Changing the network mode needs a signed-in teacher; changing API keys needs an
+admin. Reading either stays open so every device can show the connection status.
 """
 from __future__ import annotations
 
 import os
 from pathlib import Path
 
-from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, field_validator
 
+from app.api.routes.auth import get_current_admin, get_current_teacher
 from app.core.config import settings
 from app.services.model_client import (
     get_network_mode,
@@ -39,6 +43,15 @@ class ApiKeysRequest(BaseModel):
     bey_api_key: str | None = None
     use_local_ollama: bool | None = None
 
+    @field_validator("gemma_api_key", "bey_api_key")
+    @classmethod
+    def _single_line(cls, value: str | None) -> str | None:
+        # Each key is written as one KEY=value line of the .env file, so a line break
+        # would let the value add other settings (a new DB_PATH, for example).
+        if value is not None and any(ch in value for ch in "\r\n\x00"):
+            raise ValueError("An API key must be a single line.")
+        return value.strip() if value is not None else None
+
 
 @router.get("/network-mode")
 async def get_network_mode_route() -> dict:
@@ -52,7 +65,10 @@ async def get_network_mode_route() -> dict:
 
 
 @router.post("/network-mode")
-async def set_network_mode_route(body: NetworkModeRequest) -> dict:
+async def set_network_mode_route(
+    body: NetworkModeRequest,
+    _teacher: dict = Depends(get_current_teacher),
+) -> dict:
     try:
         result = set_network_mode(body.mode)
     except ValueError as exc:
@@ -72,7 +88,10 @@ async def get_api_keys_route() -> dict:
 
 
 @router.post("/api-keys")
-async def set_api_keys_route(body: ApiKeysRequest) -> dict:
+async def set_api_keys_route(
+    body: ApiKeysRequest,
+    _admin: dict = Depends(get_current_admin),
+) -> dict:
     """
     Update API keys and/or USE_LOCAL_OLLAMA in the active .env file and apply
     them to the live settings object immediately (no restart required).
