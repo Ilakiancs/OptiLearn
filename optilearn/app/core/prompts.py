@@ -41,7 +41,8 @@ TRANSLATION GUIDELINES:
 NOTE GENERATION GUIDELINES:
 - Use ## headings for each concept
 - Bullet points for key facts
-- End with "In summary:" section with 3-5 takeaways
+- End with a summary section of 3-5 takeaways, its heading written in the
+  target language (never in English unless the notes are in English)
 - Warm, encouraging tone
 - Grade-appropriate vocabulary
 - Use plain text for formulas; never output raw LaTeX such as $...$ or \\text{}

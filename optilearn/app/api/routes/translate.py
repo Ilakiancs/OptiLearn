@@ -34,6 +34,13 @@ from app.core.grades import normalize_grade_level
 from app.core.glossary import glossary_lines, glossary_prompt_block, missing_terms, missing_terms_note
 from app.core.languages import language_display_name, language_output_issue, language_prompt_label
 from app.core.prompts import OPTILEARN_26B_SYSTEM_PROMPT
+from app.core.study_notes import (
+    finalize_notes,
+    localize_summary_heading,
+    notes_for_display,
+    notes_need_more_coverage,
+    summary_section_instruction,
+)
 from app.core.text_formatting import normalize_ai_output
 from app.api.sse import sse as _sse
 from app.services import db, faiss_store, generated_cache, job_manager
@@ -549,7 +556,8 @@ Cover every main lesson idea from beginning to end.
 If the transcript is noisy, repair obvious speech-to-text issues using classroom context.
 Base the notes only on the transcript. Do not invent facts, examples, dates, formulas, or conclusions.
 Preserve names, numbers, units, formulas, and cause/effect relationships accurately.
-Use ## headings, short bullet points, and an In summary: section.
+Use ## headings and short bullet points, and end with a summary section whose heading is written
+in the requested language, exactly as the request specifies.
 Never include hidden reasoning or commentary.
 Use plain text for formulas; never output raw LaTeX such as $...$ or \\text{}.
 Use supportive wording and avoid discouraging labels.
@@ -584,52 +592,6 @@ async def _ollama_generate_notes(prompt: str, num_ctx: int) -> str:
         return ""
 
 
-def _fallback_notes(transcript: str) -> str:
-    sentences = [
-        s.strip()
-        for s in re.split(r"(?<=[.!?])\s+|\n+", transcript)
-        if len(s.strip()) > 8
-    ]
-    if not sentences and transcript.strip():
-        sentences = [transcript.strip()]
-    if not sentences:
-        return "## Class notes\n- Notes are being prepared from the captured lesson."
-
-    lines = ["## Complete lesson notes"]
-    group_size = 4
-    for group_index, start in enumerate(range(0, min(len(sentences), 28), group_size), start=1):
-        group = sentences[start:start + group_size]
-        heading_words = group[0].split()[:8]
-        heading = " ".join(heading_words).strip(" .,:;") or f"Concept {group_index}"
-        lines.append("")
-        lines.append(f"## {heading}")
-        lines.extend(f"- {point}" for point in group if point)
-
-    step = max(1, len(sentences) // 5)
-    summary = [sentences[i] for i in range(0, len(sentences), step)][:5]
-    lines.append("")
-    lines.append("In summary:")
-    lines.extend(f"- {point}" for point in summary if point)
-    return "\n".join(lines).strip()
-
-
-def _word_count(text: str) -> int:
-    return len([part for part in re.split(r"\s+", text.strip()) if part])
-
-
-def _notes_need_more_coverage(notes: str, transcript: str) -> bool:
-    if not notes.strip():
-        return True
-    transcript_words = _word_count(transcript)
-    notes_words = _word_count(notes)
-    if "In summary:" not in notes:
-        return True
-    if transcript_words < 80:
-        return notes_words < 50
-    minimum_notes_words = min(260, max(120, transcript_words // 3))
-    return notes_words < minimum_notes_words
-
-
 # ──────────────────────────────────────────────────────────────
 # Notes generation (background task)
 # ──────────────────────────────────────────────────────────────
@@ -656,7 +618,7 @@ async def _generate_notes(
             "- Base notes only on the transcript; do not invent facts, examples, dates, formulas, or conclusions\n"
             "- Preserve names, numbers, units, formulas, and cause/effect relationships accurately\n"
             "- Bullet points for key facts under each heading\n"
-            "- End with \"In summary:\" section with 3-5 key takeaways\n"
+            f"- {summary_section_instruction(target_language)}\n"
             "- Grade-appropriate vocabulary\n"
             "- Warm, encouraging tone\n"
             "- Use supportive wording and avoid discouraging labels\n"
@@ -676,11 +638,11 @@ async def _generate_notes(
                 "grade": student.get("grade_level", 1),
                 "source_hash": source_hash,
             },
-            prompt_version="translate-notes-v4",
+            prompt_version="translate-notes-v5",
         )
         cached_notes = await generated_cache.get_text(cache_key, "class.notes")
         if cached_notes:
-            notes = normalize_ai_output(cached_notes)
+            notes = notes_for_display(cached_notes, target_language)
         else:
             # A whole lesson transcript needs a larger window than OLLAMA_NUM_CTX. This runs
             # once at the end of a class, so the one model reload it causes is acceptable.
@@ -689,12 +651,11 @@ async def _generate_notes(
 
             if not notes.strip():
                 logger.warning("generate_notes: using fallback notes for session {}", session_id)
-                notes = _fallback_notes(full_transcript_translated)
-            elif _notes_need_more_coverage(notes, full_transcript_translated):
+            elif notes_need_more_coverage(
+                localize_summary_heading(notes, target_language), full_transcript_translated, target_language
+            ):
                 logger.warning("generate_notes: expanding thin notes for session {}", session_id)
-                coverage_notes = _fallback_notes(full_transcript_translated)
-                notes = f"{notes.strip()}\n\n{coverage_notes}".strip()
-            notes = normalize_ai_output(notes)
+            notes = finalize_notes(notes, full_transcript_translated, target_language)
 
             await generated_cache.set_text(
                 cache_key,
@@ -1187,12 +1148,12 @@ async def translate_notes_stream(session_id: str) -> StreamingResponse:
         async with aiosqlite.connect(settings.DB_PATH) as conn:
             conn.row_factory = aiosqlite.Row
             cur = await conn.execute(
-                "SELECT notes_text FROM class_notes WHERE id = ?", (session_id,)
+                "SELECT notes_text, notes_language FROM class_notes WHERE id = ?", (session_id,)
             )
             row = await cur.fetchone()
 
         if row and row["notes_text"]:
-            notes = normalize_ai_output(row["notes_text"])
+            notes = notes_for_display(row["notes_text"], row["notes_language"])
         else:
             # Wait for background task to complete
             if session_id not in _notes_ready:
@@ -1206,14 +1167,14 @@ async def translate_notes_stream(session_id: str) -> StreamingResponse:
             async with aiosqlite.connect(settings.DB_PATH) as conn:
                 conn.row_factory = aiosqlite.Row
                 cur = await conn.execute(
-                    "SELECT notes_text FROM class_notes WHERE id = ?", (session_id,)
+                    "SELECT notes_text, notes_language FROM class_notes WHERE id = ?", (session_id,)
                 )
                 row = await cur.fetchone()
 
             if not row or not row["notes_text"]:
                 yield _sse({"type": "error", "message": "Notes unavailable."})
                 return
-            notes = normalize_ai_output(row["notes_text"])
+            notes = notes_for_display(row["notes_text"], row["notes_language"])
 
         # Stream word-by-word
         words = notes.split(" ")
@@ -1250,7 +1211,7 @@ async def translate_session(session_id: str) -> dict:
 
     data = dict(row)
     if data.get("notes_text"):
-        data["notes_text"] = normalize_ai_output(data["notes_text"])
+        data["notes_text"] = notes_for_display(data["notes_text"], data.get("notes_language"))
     try:
         data["translated_chunks"] = [
             _normalize_translated_chunk(c)
@@ -1290,7 +1251,7 @@ async def export_notes_pdf(body: ExportNotesRequest) -> Response:
     date_str = datetime.utcnow().strftime("%Y-%m-%d")
 
     if body.export_type == "notes":
-        content_text = session.get("notes_text") or ""
+        content_text = notes_for_display(session.get("notes_text"), target_language)
         if not content_text:
             raise HTTPException(status_code=400, detail="Notes not generated yet.")
         title = f"Study Notes — {date_str}"
