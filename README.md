@@ -406,7 +406,7 @@ Open `http://localhost:8000` and create the teacher account. No `.env` file is n
 
 To run the desktop window instead of a browser: `.venv\Scripts\python desktop.py`. It serves HTTP on 8000 and HTTPS on 8443 and shows the same first-launch screen as the Windows app.
 
-**Windows classroom deployment from source:** once `.venv` exists, right-click `start_admin.bat` and choose **Run as administrator**. It opens firewall ports 8000 (HTTP) and 53 (hotspot DNS), sets up hotspot DNS, builds the frontend, and starts the server.
+**Windows classroom deployment from source:** once `.venv` exists, right-click `start_admin.bat` and choose **Run as administrator**. It opens firewall ports 8000 (HTTP), 8443 (HTTPS, for the microphone) and 53 (hotspot DNS), sets up hotspot DNS, builds the frontend, and starts the server on 8000 and 8443 (`python -m app.serve`).
 
 #### Requirements (from source)
 
@@ -712,7 +712,7 @@ ollama create optilearn-gemma4 -f finetuning/Modelfile
 ## Troubleshooting
 
 **Students can't connect over the hotspot**
-Windows app: make sure the firewall option was ticked during install (re-run the installer to add it). From source: run `start_admin.bat` as administrator; it opens ports 8000 and 53. If you use HTTPS on 8443 from source, allow that port too. Check the hotspot IP with `ipconfig` and use the QR code from Teacher Dashboard > Network.
+Windows app: make sure the firewall option was ticked during install (re-run the installer to add it). From source: run `start_admin.bat` as administrator; it opens ports 8000, 8443 and 53. Check the hotspot IP with `ipconfig` and use the QR code from Teacher Dashboard > Network.
 
 **"Windows protected your PC" when running the installer**
 The installer is not code-signed yet. Click **More info**, then **Run anyway**.
