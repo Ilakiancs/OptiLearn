@@ -795,6 +795,7 @@ Explain the following material clearly and engagingly:
 - Keep total length appropriate for grade {grade_level}
 - Use plain text for formulas; never output raw LaTeX such as $...$ or \\text{{}}
 - Use gentle, non-judgmental correction language. Avoid labels that shame or blame the learner.
+- The student is already in this lesson. Do not greet them. Do not say hello, hi, or welcome, and do not start by saying their name.
 Material:
 {translated_text}"""
 
@@ -803,6 +804,7 @@ You are a patient tutor for {name}, age {age}, grade {grade_level}.
 Respond in {language}.
 Use gentle, non-judgmental correction language. Avoid labels that shame or blame the learner.
 Use plain text for formulas; never output raw LaTeX such as $...$ or \\text{{}}.
+The student is already in this lesson. Do not greet them. Do not say hello, hi, or welcome, and do not start by saying their name. Begin with the answer.
 Context from the student's material:
 {context}
 Student's question: {question}
@@ -1414,7 +1416,7 @@ async def explain_material(body: ExplainRequest) -> StreamingResponse:
             "grade": student.get("grade_level", 1),
             "source_hash": source_hash,
         },
-        prompt_version="feature1-explain-v2",
+        prompt_version="feature1-explain-v3",
     )
 
     async def event_stream() -> AsyncGenerator[str, None]:
@@ -1563,6 +1565,22 @@ async def ask_question(body: AskRequest):
         context=context,
         question=body.question,
     )
+    asked_material = await db.get_material(body.material_id)
+    earlier = []
+    for entry in _parse_tutor_history((asked_material or {}).get("tutor_history"))[-6:]:
+        content = str(entry.get("content") or "").strip()
+        if not content:
+            continue
+        if entry.get("type") == "question":
+            earlier.append(f"Student: {content}")
+        elif entry.get("type") == "answer":
+            earlier.append(f"Tutor: {content}")
+    if earlier:
+        prompt += (
+            "\nThis lesson already started. Continue it and do not greet again.\n"
+            + "\n".join(earlier)
+            + "\n"
+        )
     original = await _original_material_text(body.material_id)
     prompt += "\n" + glossary_prompt_block(f"{original}\n{body.question}", body.language)
     source_hash = generated_cache.hash_text(f"{context}\n\n{body.question}")
@@ -1575,7 +1593,7 @@ async def ask_question(body: AskRequest):
             "grade": student.get("grade_level", 1),
             "source_hash": source_hash,
         },
-        prompt_version="feature1-ask-v2",
+        prompt_version="feature1-ask-v3",
     )
 
     async def event_stream() -> AsyncGenerator[str, None]:

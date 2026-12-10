@@ -115,6 +115,28 @@ def glossary_lines(text: str, language: str | None) -> str:
     return "\n".join(f"- {english} = {target}" for english, target in terms_for(text, language))
 
 
+def glossary_language(preferred: str | None, text: str) -> str:
+    """Language whose glossary applies: the classroom language, otherwise the script in the text.
+
+    A Sinhala classroom stays on the Sinhala glossary even when the question is typed in
+    English. An English classroom switches when the person writes Sinhala or Tamil, or
+    asks for one of those languages by name.
+    """
+    code = normalize_language_code(preferred)
+    if code in GLOSSARY_LANGUAGES:
+        return code
+    sinhala = len(re.findall(r"[\u0D80-\u0DFF]", text or ""))
+    tamil = len(re.findall(r"[\u0B80-\u0BFF]", text or ""))
+    if sinhala or tamil:
+        return "si" if sinhala >= tamil else "ta"
+    lowered = (text or "").lower()
+    if "sinhala" in lowered:
+        return "si"
+    if "tamil" in lowered:
+        return "ta"
+    return code or "en"
+
+
 def glossary_prompt_block(text: str, language: str | None) -> str:
     """A self-contained instruction block for prompts that have no glossary slot."""
     lines = glossary_lines(text, language)

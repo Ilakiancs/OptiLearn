@@ -371,9 +371,11 @@ function createMainWindow() {
       contextIsolation: true,
       preload: path.join(__dirname, 'preload.js'),
     },
-    backgroundColor: '#0f2730',
+    backgroundColor: '#ffffff',
+    autoHideMenuBar: true,
     show: false,
   })
+  mainWindow.setMenu(null)
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith('http') && !url.startsWith(`http://127.0.0.1:${serverPort}`)) {
@@ -415,7 +417,7 @@ function showLoadingWindow() {
     frame: false,
     resizable: false,
     center: true,
-    backgroundColor: '#0f2730',
+    backgroundColor: '#ffffff',
     webPreferences: { nodeIntegration: false, contextIsolation: true },
   })
   loader.loadURL(`data:text/html,${encodeURIComponent(`
@@ -424,15 +426,21 @@ function showLoadingWindow() {
     <head><meta charset="utf-8"><style>
       * { margin: 0; padding: 0; box-sizing: border-box; }
       body {
-        background: #0f2730; color: #fff;
-        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        background-color: #ffffff;
+        background-image:
+          radial-gradient(circle at top right, rgba(93, 181, 222, 0.08), transparent 50%),
+          radial-gradient(circle at bottom left, rgba(85, 180, 157, 0.08), transparent 45%),
+          radial-gradient(circle, rgba(42, 141, 191, 0.12) 1px, transparent 1.4px);
+        background-size: auto, auto, 22px 22px;
+        color: #0f2730;
+        font-family: 'Segoe UI', Tahoma, sans-serif;
         display: flex; flex-direction: column;
         align-items: center; justify-content: center;
-        height: 100vh; gap: 24px;
+        height: 100vh; gap: 10px;
       }
-      .logo { font-size: 2rem; font-weight: 800; color: #2a8dbf; letter-spacing: -1px; }
-      .sub { font-size: 0.9rem; color: rgba(255,255,255,0.55); }
-      .bar { width: 200px; height: 4px; background: rgba(255,255,255,0.1); border-radius: 999px; overflow: hidden; }
+      .logo { font-size: 1.7rem; font-weight: 800; color: #0f2730; letter-spacing: -0.4px; }
+      .sub { font-size: 0.95rem; color: #55707b; }
+      .bar { width: 180px; height: 6px; background: #d7e6ee; border-radius: 999px; overflow: hidden; margin-top: 14px; }
       .fill {
         height: 100%; background: #2a8dbf; border-radius: 999px;
         animation: load 1.4s ease-in-out infinite;
@@ -464,13 +472,15 @@ function showSetupWindow() {
     center: true,
     title: 'OptiLearn Setup',
     icon: path.join(__dirname, '..', 'assets', process.platform === 'win32' ? 'icon.ico' : 'icon.png'),
-    backgroundColor: '#0f2730',
+    backgroundColor: '#ffffff',
+    autoHideMenuBar: true,
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,
       preload: path.join(__dirname, 'preload-setup.js'),
     },
   })
+  setupWindow.setMenu(null)
   setupWindow.loadFile(path.join(__dirname, 'setup.html'))
   setupWindow.on('closed', () => { setupWindow = null })
 }
@@ -501,6 +511,7 @@ async function proceedToLaunch() {
 // ── App lifecycle ─────────────────────────────────────────────────────────────
 app.whenReady().then(() => {
   log('App ready')
+  if (process.platform !== 'darwin') Menu.setApplicationMenu(null)
   registerSetupIpc()
 
   const needsSetup = !fs.existsSync(SETUP_DONE_FILE)
