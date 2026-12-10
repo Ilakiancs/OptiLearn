@@ -12,7 +12,6 @@ from pathlib import Path
 from typing import AsyncGenerator
 
 from fastapi import Depends, FastAPI, HTTPException
-from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from loguru import logger
@@ -317,13 +316,8 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+# No CORS middleware: the app's own pages call the API from the same origin (the Vite
+# dev server proxies /api), so other websites a student opens get no cross-origin access.
 app.add_middleware(CaptivePortalMiddleware)
 
 # ── Routers ────────────────────────────────────────────────────
