@@ -1,6 +1,6 @@
 {
   "name": "optilearn-desktop",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "OptiLearn — Offline AI Tutor for Refugee Classrooms",
   "main": "electron/main.js",
   "scripts": {
