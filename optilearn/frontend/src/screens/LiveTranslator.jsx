@@ -15,6 +15,21 @@ import Spinner from '../components/Spinner'
 import { saveBlobAsPdf } from '../api/client'
 import LanguageSelect from '../components/LanguageSelect'
 import { formatDate, languageName, t, tj } from '../i18n'
+import {
+  drainPcmToWavBlob as drainSharedPcm,
+  startAudioCapture as startSharedAudioCapture,
+  startChunkTimer,
+  stopAudioCapture as stopSharedAudioCapture,
+} from '../utils/audioCapture'
+import {
+  fetchSecurePageUrl,
+  insecureMessage,
+  microphoneErrorMessage,
+  microphoneSupportIssue,
+  requestMicrophone,
+  unsupportedMessage,
+  waitingForPermissionMessage,
+} from '../utils/microphone'
 
 const C = {
   primary: 'var(--accent)',
@@ -29,48 +44,9 @@ const C = {
   green: 'var(--success)',
 }
 
-const LIVE_AUDIO_SAMPLE_RATE = 16000
 const WORDS_PER_TRANSLATION_CHUNK = 20
 // "Translate to" starts on Sinhala unless the student has chosen their own language.
 const DEFAULT_TRANSLATE_TO = 'si'
-
-// ── WAV conversion helpers ─────────────────────────────────────
-function buildWavBuffer(samples, sampleRate) {
-  const buffer = new ArrayBuffer(44 + samples.length * 2)
-  const view = new DataView(buffer)
-  const writeStr = (offset, str) =>
-    [...str].forEach((c, i) => view.setUint8(offset + i, c.charCodeAt(0)))
-  writeStr(0, 'RIFF')
-  view.setUint32(4, 36 + samples.length * 2, true)
-  writeStr(8, 'WAVE')
-  writeStr(12, 'fmt ')
-  view.setUint32(16, 16, true)
-  view.setUint16(20, 1, true)
-  view.setUint16(22, 1, true)
-  view.setUint32(24, sampleRate, true)
-  view.setUint32(28, sampleRate * 2, true)
-  view.setUint16(32, 2, true)
-  view.setUint16(34, 16, true)
-  writeStr(36, 'data')
-  view.setUint32(40, samples.length * 2, true)
-  new Int16Array(buffer, 44).set(samples)
-  return buffer
-}
-
-function resampleFloat32Samples(samples, sourceRate, targetRate) {
-  if (!sourceRate || sourceRate === targetRate || samples.length <= 1) return samples
-  const targetLength = Math.max(1, Math.round(samples.length * targetRate / sourceRate))
-  const resampled = new Float32Array(targetLength)
-  const ratio = (samples.length - 1) / Math.max(1, targetLength - 1)
-  for (let i = 0; i < targetLength; i++) {
-    const position = i * ratio
-    const left = Math.floor(position)
-    const right = Math.min(left + 1, samples.length - 1)
-    const weight = position - left
-    resampled[i] = samples[left] * (1 - weight) + samples[right] * weight
-  }
-  return resampled
-}
 
 // ── Markdown renderer (subset) ─────────────────────────────────
 function renderMarkdown(text) {
@@ -276,6 +252,7 @@ export default function LiveTranslator() {
   // Refs
   const sessionIdRef = useRef(null)
   const recorderRef = useRef(null)
+  const startingRef = useRef(false)
   const streamRef = useRef(null)
   const audioCaptureRef = useRef(null)
   const pcmChunksRef = useRef([])
@@ -302,6 +279,17 @@ export default function LiveTranslator() {
     const onResize = () => setViewportWidth(window.innerWidth)
     window.addEventListener('resize', onResize)
     return () => window.removeEventListener('resize', onResize)
+  }, [])
+
+  // Leaving the page turns the microphone off.
+  useEffect(() => () => {
+    recorderRef.current?.pause()
+    recorderRef.current = null
+    streamRef.current?.getTracks().forEach(track => track.stop())
+    streamRef.current = null
+    const capture = audioCaptureRef.current
+    audioCaptureRef.current = null
+    stopSharedAudioCapture(capture, pcmChunksRef)
   }, [])
 
   function replaceChunks(next) {
@@ -452,84 +440,17 @@ export default function LiveTranslator() {
   }
 
   async function startAudioCapture(micStream) {
-    const AudioContextCtor = window.AudioContext || window.webkitAudioContext
-    let audioCtx
-    try {
-      audioCtx = new AudioContextCtor({ sampleRate: LIVE_AUDIO_SAMPLE_RATE })
-    } catch (_) {
-      audioCtx = new AudioContextCtor()
-    }
-    if (audioCtx.state === 'suspended') {
-      await audioCtx.resume()
-    }
-
-    const source = audioCtx.createMediaStreamSource(micStream)
-    const processor = audioCtx.createScriptProcessor(4096, 1, 1)
-    const silentGain = audioCtx.createGain()
-    silentGain.gain.value = 0
-    pcmChunksRef.current = []
-    sampleRateRef.current = audioCtx.sampleRate
-
-    processor.onaudioprocess = (event) => {
-      const input = event.inputBuffer.getChannelData(0)
-      pcmChunksRef.current.push(new Float32Array(input))
-    }
-
-    source.connect(processor)
-    processor.connect(silentGain)
-    silentGain.connect(audioCtx.destination)
-    audioCaptureRef.current = { audioCtx, source, processor, silentGain }
+    audioCaptureRef.current = await startSharedAudioCapture(micStream, pcmChunksRef, sampleRateRef)
   }
 
   async function stopAudioCapture() {
     const capture = audioCaptureRef.current
     audioCaptureRef.current = null
-    if (!capture) return
-    try { capture.processor.onaudioprocess = null } catch (_) {}
-    try { capture.source.disconnect() } catch (_) {}
-    try { capture.processor.disconnect() } catch (_) {}
-    try { capture.silentGain.disconnect() } catch (_) {}
-    try { await capture.audioCtx.close() } catch (_) {}
-    pcmChunksRef.current = []
+    await stopSharedAudioCapture(capture, pcmChunksRef)
   }
 
   function drainPcmToWavBlob() {
-    const pcmChunks = pcmChunksRef.current
-    pcmChunksRef.current = []
-    const totalSamples = pcmChunks.reduce((sum, chunk) => sum + chunk.length, 0)
-    if (totalSamples === 0) return null
-
-    const sourceSamples = new Float32Array(totalSamples)
-    let offset = 0
-    for (const chunk of pcmChunks) {
-      sourceSamples.set(chunk, offset)
-      offset += chunk.length
-    }
-
-    const audioSamples = resampleFloat32Samples(
-      sourceSamples,
-      sampleRateRef.current,
-      LIVE_AUDIO_SAMPLE_RATE,
-    )
-    let energy = 0
-    let voicedSamples = 0
-    for (let i = 0; i < audioSamples.length; i++) {
-      const abs = Math.abs(audioSamples[i])
-      energy += abs * abs
-      if (abs > 0.012) voicedSamples += 1
-    }
-    const rms = Math.sqrt(energy / Math.max(1, audioSamples.length))
-    const voicedRatio = voicedSamples / Math.max(1, audioSamples.length)
-    if (rms < 0.006 || voicedRatio < 0.015) {
-      return null
-    }
-    const samples = new Int16Array(audioSamples.length)
-    for (let i = 0; i < audioSamples.length; i++) {
-      const value = Math.max(-1, Math.min(1, audioSamples[i]))
-      samples[i] = value < 0 ? value * 32768 : value * 32767
-    }
-
-    return new Blob([buildWavBuffer(samples, LIVE_AUDIO_SAMPLE_RATE)], { type: 'audio/wav' })
+    return drainSharedPcm(pcmChunksRef, sampleRateRef)
   }
 
   // ── Poll for active teacher-led sessions ──────────────────────
@@ -926,40 +847,70 @@ export default function LiveTranslator() {
 
   // ── Recording ────────────────────────────────────────────────
   async function startRecording() {
+    if (startingRef.current) return
+    startingRef.current = true
     setMicError(null)
+    try {
+      await startRecordingInner()
+    } finally {
+      startingRef.current = false
+    }
+  }
 
-    // getUserMedia requires a secure context (HTTPS or localhost).
-    // Students connecting over plain http://IP:8000 must use the HTTPS port instead.
-    if (!window.isSecureContext) {
-      setMicError(
-        t('This feature needs OptiLearn installed to work. If you are in a lesson, remind your teacher to start a live class session and you will be able to join.')
-      )
+  async function startRecordingInner() {
+    // Browsers only offer the microphone on a secure page (HTTPS, or localhost).
+    // Students who opened http://IP:8000 need the HTTPS address instead.
+    const supportIssue = microphoneSupportIssue()
+    if (supportIssue === 'insecure') {
+      setMicError(insecureMessage(await fetchSecurePageUrl()))
       return
+    }
+    if (supportIssue === 'unsupported') {
+      setMicError(unsupportedMessage())
+      return
+    }
+
+    // Ask for the microphone first, while the tap still counts as a user gesture
+    // (Safari only prompts then), and before the long speech-model warm-up.
+    let micStream
+    try {
+      micStream = await requestMicrophone({ onSlow: () => setMicError(waitingForPermissionMessage()) })
+      setMicError(null)
+      await startAudioCapture(micStream)
+    } catch (err) {
+      if (micStream) micStream.getTracks().forEach(track => track.stop())
+      await stopAudioCapture()
+      console.warn('[Mic] could not start', err)
+      setMicError(microphoneErrorMessage(err))
+      return
+    }
+
+    const releaseMic = async () => {
+      micStream.getTracks().forEach(track => track.stop())
+      await stopAudioCapture()
     }
 
     if (!(await ensureTranslatorReady())) {
-      return
-    }
-    let micStream
-    try {
-      micStream = await navigator.mediaDevices.getUserMedia({ audio: true })
-      await startAudioCapture(micStream)
-    } catch (err) {
-      if (micStream) micStream.getTracks().forEach(t => t.stop())
-      const msg = err?.name === 'NotFoundError'
-        ? t('No microphone was found on this device. Please connect a microphone, then continue.')
-        : t('Microphone access was blocked. Please allow microphone access in your browser settings, then continue.')
-      setMicError(msg)
+      await releaseMic()
       return
     }
 
-    // Create session
-    const r = await fetch('/api/translate/start', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ student_id: studentId, target_language: targetLanguage, lesson_language: lessonLanguage }),
-    })
-    const { session_id } = await r.json()
+    let session_id
+    try {
+      const r = await fetch('/api/translate/start', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ student_id: studentId, target_language: targetLanguage, lesson_language: lessonLanguage }),
+      })
+      if (!r.ok) throw new Error(`start failed: ${r.status}`)
+      ;({ session_id } = await r.json())
+    } catch (err) {
+      console.warn('[Translate] could not start a session', err)
+      await releaseMic()
+      setMicError(t('Live translation could not start. Check the connection, then try again.'))
+      return
+    }
+
     setSessionId(session_id)
     sessionIdRef.current = session_id
     chunkIndexRef.current = 0
@@ -989,10 +940,9 @@ export default function LiveTranslator() {
     setDetectedTeacherLanguage('en')
 
     streamRef.current = micStream
-    const recorder = new MediaRecorder(micStream, { mimeType: 'audio/webm' })
-    recorderRef.current = recorder
-
-    recorder.ondataavailable = (e) => {
+    pcmChunksRef.current = [] // drop audio captured while the speech model was loading
+    // Every 5 s, send what the microphone captured (silence is skipped).
+    recorderRef.current = startChunkTimer(() => {
       const wavBlob = drainPcmToWavBlob()
       if (wavBlob && wavBlob.size > 44) {
         const idx = chunkIndexRef.current++
@@ -1003,11 +953,8 @@ export default function LiveTranslator() {
           targetLanguage,
           lessonLanguage,
         })
-      } else if (e.data && e.data.size > 0) {
-        console.warn('[Chunk] recorder tick had no PCM samples to send')
       }
-    }
-    recorder.start(5000)
+    }, 5000)
     setPhase('recording')
   }
 
@@ -1140,13 +1087,8 @@ export default function LiveTranslator() {
     setTranslationProgress(0)
     setTranslationStatusText(t('Stopping microphone and finishing transcription'))
 
-    const recorder = recorderRef.current
-    if (recorder && recorder.state !== 'inactive') {
-      await new Promise(resolve => {
-        recorder.addEventListener('stop', resolve, { once: true })
-        recorder.stop()
-      })
-    }
+    // stop() sends the last few seconds before the microphone is released.
+    recorderRef.current?.stop()
     recorderRef.current = null
     if (streamRef.current) {
       streamRef.current.getTracks().forEach(t => t.stop())
@@ -1585,19 +1527,21 @@ export default function LiveTranslator() {
 
         {/* Hero */}
         <div style={{ textAlign: 'center', marginBottom: 40 }}>
-          <div
+          <button
+            type="button"
             onClick={startRecording}
+            aria-label={t('Tap to start translating your class')}
             style={{
               width: 120, height: 120, borderRadius: '50%', background: C.primaryLight,
               border: `2px solid ${C.border}`, display: 'flex', alignItems: 'center',
-              justifyContent: 'center', margin: '0 auto 20px', cursor: 'pointer',
-              transition: 'all 0.2s',
+              justifyContent: 'center', margin: '0 auto 20px', cursor: 'pointer', padding: 0,
+              transition: 'all 0.2s', touchAction: 'manipulation',
             }}
             onMouseEnter={e => { e.currentTarget.style.background = C.primaryLight; e.currentTarget.style.transform = 'scale(1.05)' }}
             onMouseLeave={e => { e.currentTarget.style.background = C.primaryLight; e.currentTarget.style.transform = 'scale(1)' }}
           >
             <Mic size={80} color={C.primary} />
-          </div>
+          </button>
           <div style={{ fontSize: 20, fontWeight: 700, color: C.textPrimary, marginBottom: 8 }}>
             {t('Tap to start translating your class')}
           </div>
@@ -1606,11 +1550,20 @@ export default function LiveTranslator() {
           </div>
 
           {micError && (
-            <div style={{
+            <div role="alert" style={{
               background: C.dangerLight, border: `1px solid ${C.danger}`, borderRadius: 10,
               padding: '10px 16px', color: C.danger, fontSize: 13, marginBottom: 16, textAlign: 'left',
+              lineHeight: 1.5,
             }}>
-              {micError}
+              {typeof micError === 'string' ? micError : micError.text}
+              {micError?.url && (
+                <a
+                  href={micError.url}
+                  style={{ display: 'block', marginTop: 8, fontWeight: 700, fontSize: 15, color: C.primary, wordBreak: 'break-all' }}
+                >
+                  {micError.url}
+                </a>
+              )}
             </div>
           )}
 

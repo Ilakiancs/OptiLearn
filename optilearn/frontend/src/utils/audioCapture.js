@@ -46,19 +46,31 @@ export function resampleFloat32Samples(samples, sourceRate, targetRate) {
  * Start capturing PCM audio from a MediaStream.
  * Returns a capture handle with { audioCtx, source, processor, silentGain }.
  * Collected samples go into pcmChunksRef.current.
+ *
+ * A 16 kHz context saves resampling, but Firefox cannot connect a microphone
+ * running at another rate to it (createMediaStreamSource throws NotSupportedError),
+ * so fall back to the device's own rate; drainPcmToWavBlob resamples either way.
  */
 export async function startAudioCapture(micStream, pcmChunksRef, sampleRateRef) {
   const AudioContextCtor = window.AudioContext || window.webkitAudioContext
-  let audioCtx
+  if (!AudioContextCtor) {
+    const err = new Error('Web Audio is not available in this browser')
+    err.name = 'NotSupportedError'
+    throw err
+  }
+  let audioCtx = null
+  let source = null
   try {
     audioCtx = new AudioContextCtor({ sampleRate: LIVE_AUDIO_SAMPLE_RATE })
+    source = audioCtx.createMediaStreamSource(micStream)
   } catch (_) {
+    if (audioCtx) { try { await audioCtx.close() } catch (_) {} }
     audioCtx = new AudioContextCtor()
+    source = audioCtx.createMediaStreamSource(micStream)
   }
   if (audioCtx.state === 'suspended') {
     await audioCtx.resume()
   }
-  const source = audioCtx.createMediaStreamSource(micStream)
   const processor = audioCtx.createScriptProcessor(4096, 1, 1)
   const silentGain = audioCtx.createGain()
   silentGain.gain.value = 0
@@ -73,6 +85,37 @@ export async function startAudioCapture(micStream, pcmChunksRef, sampleRateRef) 
   processor.connect(silentGain)
   silentGain.connect(audioCtx.destination)
   return { audioCtx, source, processor, silentGain }
+}
+
+/**
+ * Calls onChunk every intervalMs while recording, and once more on stop() so the
+ * last words are sent. Audio comes from startAudioCapture, so this replaces the
+ * MediaRecorder that was only used as a timer: MediaRecorder is missing before
+ * iOS 14.5 and refused 'audio/webm' on Safari before 18.4, which stopped the
+ * microphone with no message on iPhones and iPads.
+ */
+export function startChunkTimer(onChunk, intervalMs = 5000) {
+  let state = 'recording'
+  let id = setInterval(onChunk, intervalMs)
+  return {
+    get state() { return state },
+    pause() {
+      if (state !== 'recording') return
+      clearInterval(id)
+      state = 'paused'
+    },
+    resume() {
+      if (state !== 'paused') return
+      id = setInterval(onChunk, intervalMs)
+      state = 'recording'
+    },
+    stop() {
+      if (state === 'inactive') return
+      clearInterval(id)
+      state = 'inactive'
+      onChunk()
+    },
+  }
 }
 
 export async function stopAudioCapture(capture, pcmChunksRef) {
