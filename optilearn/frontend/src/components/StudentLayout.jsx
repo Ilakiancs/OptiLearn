@@ -30,6 +30,7 @@ import NetworkStatusPill from './NetworkStatusPill'
 import GetAppBanner from './GetAppBanner'
 import UiLanguageSwitch from './UiLanguageSwitch'
 import { gradeLabel, languageName, t, tk } from '../i18n'
+import { SIGNIN_NOTICE_KEY } from '../screens/HomeScreen'
 
 function ChangePinModal({ studentId, onClose }) {
   const [form, setForm] = useState({ current_pin: '', new_pin: '', confirm_pin: '' })
@@ -362,6 +363,8 @@ function Sidebar({ studentId, student, onNavigate }) {
 
 export default function StudentLayout() {
   const { studentId } = useParams()
+  const navigate = useNavigate()
+  const { clearStudent } = useAuth()
   const [isMobile, setIsMobile] = useState(window.innerWidth < 980)
   const [menuOpen, setMenuOpen] = useState(false)
   const [isOffline, setIsOffline] = useState(() => !navigator.onLine)
@@ -477,10 +480,23 @@ export default function StudentLayout() {
     setShowQuickExitModal(true)
   }
 
-  const { data: student } = useQuery({
+  const { data: student, error: studentError } = useQuery({
     queryKey: ['student', studentId],
     queryFn: () => getStudent(studentId),
+    // A 404 means the account is gone, so asking again will not help.
+    retry: (failureCount, err) => err?.status !== 404 && failureCount < 1,
   })
+
+  // The teacher deleted this student: forget the saved id and go back to sign-in.
+  // Only a 404 does this, so being offline or a server error keeps the student signed in.
+  // The sign-in page reads the notice from sessionStorage, because StudentRoute
+  // also redirects to '/' once the id is cleared and would drop a ?reason= query.
+  useEffect(() => {
+    if (studentError?.status !== 404) return
+    sessionStorage.setItem(SIGNIN_NOTICE_KEY, 'account_removed')
+    clearStudent()
+    navigate('/', { replace: true })
+  }, [studentError, navigate, clearStudent])
 
   useEffect(() => {
     const onResize = () => setIsMobile(window.innerWidth < 980)
