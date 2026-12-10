@@ -27,6 +27,7 @@ from loguru import logger
 from pydantic import BaseModel
 
 from app.core.config import settings
+from app.core.glossary import glossary_language, glossary_prompt_block
 from app.core.languages import language_prompt_label
 from app.core.text_formatting import normalize_ai_output
 from app.api.routes.auth import get_current_admin, get_current_teacher
@@ -105,6 +106,8 @@ STYLE: Be warm, practical and brief: answer in at most 5 short sentences or a sh
 list unless the teacher asks for more. Use gentle, non-judgmental language about \
 students. You cannot see student data; point the teacher to the dashboard and never \
 invent student details. Reply in the language the teacher writes in.
+When the question includes official Sri Lankan school terms, use those Sinhala or \
+Tamil words exactly. Do not invent, transliterate, or substitute another word for them.
 """
 
 
@@ -620,10 +623,17 @@ async def teacher_chat(
                 for m in (body.history or [])[-6:]
                 if m.get("role") in {"user", "assistant"} and str(m.get("content", "")).strip()
             ]
+            exchange = "\n".join([*recent, body.message])
+            terms = glossary_prompt_block(
+                exchange,
+                glossary_language(master_lang_code, exchange),
+            )
             prompt = (
                 "Recent conversation:\n"
                 + ("\n".join(recent) if recent else "No prior conversation in this panel.")
-                + f"\n\nTeacher: {body.message}\nAssistant:"
+                + f"\n\nTeacher: {body.message}\n"
+                + (f"\n{terms}" if terms else "")
+                + "Assistant:"
             )
             # The unchanging instructions go first so Ollama can reuse them between
             # requests instead of reading them again.

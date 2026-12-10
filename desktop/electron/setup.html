@@ -7,133 +7,190 @@
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     :root {
-      --bg: #0f2730;
-      --card: #162f3a;
-      --border: #1e4558;
+      --bg: #ffffff;
+      --surface: #ffffff;
+      --surface-soft: #f7fbfd;
+      --border: #d7e6ee;
       --accent: #2a8dbf;
-      --accent2: #1a6a99;
-      --text: #e8f4fa;
-      --muted: rgba(232,244,250,0.5);
-      --success: #2ecc71;
-      --warn: #f39c12;
-      --error: #e74c3c;
+      --accent-soft: rgba(42, 141, 191, 0.12);
+      --text: #0f2730;
+      --muted: #55707b;
+      --success: #2c9b7d;
+      --error: #9b3b3b;
+      --shadow: 0 14px 30px rgba(13, 52, 70, 0.08);
     }
-    html, body { height: 100%; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
-    body { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding: 32px 16px 24px; min-height: 100%; overflow-y: auto; }
+    html, body { min-height: 100%; }
+    body {
+      color: var(--text);
+      font-family: "Segoe UI", Tahoma, "Nirmala UI", "Noto Sans Sinhala", "Noto Sans Tamil", sans-serif;
+      line-height: 1.45;
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(circle at top right, rgba(93, 181, 222, 0.08), transparent 50%),
+        radial-gradient(circle at bottom left, rgba(85, 180, 157, 0.08), transparent 45%),
+        radial-gradient(circle, rgba(42, 141, 191, 0.12) 1px, transparent 1.4px);
+      background-size: auto, auto, 22px 22px;
+    }
+    button, input { font: inherit; color: var(--text); }
+    button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-    .logo { font-size: 1.7rem; font-weight: 800; color: var(--accent); letter-spacing: -0.5px; margin-bottom: 6px; }
-    .tagline { font-size: 0.85rem; color: var(--muted); margin-bottom: 32px; }
+    .shell {
+      min-height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 28px 18px 32px;
+    }
+    .brand { text-align: center; display: grid; justify-items: center; gap: 8px; margin-bottom: 18px; }
+    .mark { width: 92px; height: 92px; object-fit: contain; display: block; }
+    .brand h1 { font-size: 1.7rem; line-height: 1.15; font-weight: 800; }
+    .tagline { color: var(--muted); font-size: 0.95rem; }
 
-    .steps { display: flex; gap: 8px; margin-bottom: 32px; align-items: center; }
+    .steps { display: flex; gap: 8px; align-items: center; margin-bottom: 16px; }
     .step-dot {
-      width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--border);
+      width: 28px; height: 28px; border-radius: 50%;
+      border: 1px solid var(--border); background: var(--surface);
       display: flex; align-items: center; justify-content: center;
-      font-size: 0.75rem; font-weight: 700; color: var(--muted); transition: all 0.25s;
+      font-size: 0.78rem; font-weight: 700; color: var(--muted);
     }
-    .step-dot.active { border-color: var(--accent); color: var(--accent); background: rgba(42,141,191,0.12); }
+    .step-dot.active { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
     .step-dot.done { border-color: var(--success); background: var(--success); color: #fff; }
-    .step-line { width: 32px; height: 2px; background: var(--border); }
+    .step-line { width: 28px; height: 1px; background: var(--border); }
 
     .card {
-      background: var(--card); border: 1px solid var(--border);
-      border-radius: 16px; padding: 28px 28px 24px; width: 100%; max-width: 480px;
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: var(--shadow);
+      padding: 18px;
     }
-    .card-title { font-size: 1.1rem; font-weight: 700; margin-bottom: 6px; }
-    .card-desc { font-size: 0.85rem; color: var(--muted); margin-bottom: 24px; line-height: 1.5; }
+    .card-title { font-size: 1.15rem; font-weight: 800; margin-bottom: 6px; }
+    .card-desc { font-size: 0.9rem; color: var(--muted); margin-bottom: 16px; line-height: 1.55; }
 
-    .field { margin-bottom: 16px; }
-    .field label { display: block; font-size: 0.8rem; font-weight: 600; color: var(--muted); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.04em; }
+    .field { display: grid; gap: 5px; margin-bottom: 12px; }
+    .field label { color: var(--muted); font-size: 0.84rem; font-weight: 600; }
+    .optional { font-weight: 500; color: var(--muted); }
     .field input {
-      width: 100%; padding: 10px 14px; background: var(--bg); border: 1px solid var(--border);
-      border-radius: 8px; color: var(--text); font-size: 0.9rem; outline: none; transition: border-color 0.2s;
+      min-height: 46px;
+      width: 100%;
+      padding: 10px 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      outline: none;
     }
     .field input:focus { border-color: var(--accent); }
-    .field input::placeholder { color: rgba(232,244,250,0.25); }
-    .field .hint { font-size: 0.78rem; color: var(--muted); margin-top: 5px; }
+    .field input::placeholder { color: var(--muted); opacity: 1; }
+    .field .hint { font-size: 0.78rem; color: var(--muted); min-height: 18px; }
 
-    .toggle-row { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+    .toggle-row {
+      display: flex; align-items: center; gap: 12px;
+      margin-bottom: 16px; padding: 10px 12px;
+      border: 1px solid var(--border); border-radius: 12px;
+      background: var(--surface-soft);
+    }
     .toggle { position: relative; width: 44px; height: 24px; flex-shrink: 0; }
     .toggle input { opacity: 0; width: 0; height: 0; }
     .slider {
-      position: absolute; inset: 0; background: var(--border); border-radius: 999px;
-      cursor: pointer; transition: background 0.2s;
+      position: absolute; inset: 0; background: #c5d7e0; border-radius: 999px; cursor: pointer;
     }
     .slider:before {
-      content: ''; position: absolute; width: 18px; height: 18px;
-      left: 3px; top: 3px; background: #fff; border-radius: 50%; transition: transform 0.2s;
+      content: ""; position: absolute; width: 18px; height: 18px;
+      left: 3px; top: 3px; background: #fff; border-radius: 50%;
+      box-shadow: 0 1px 3px rgba(13, 52, 70, 0.2);
+      transition: transform 0.2s;
     }
     .toggle input:checked + .slider { background: var(--accent); }
     .toggle input:checked + .slider:before { transform: translateX(20px); }
-    .toggle-label { font-size: 0.88rem; }
-    .toggle-sub { font-size: 0.78rem; color: var(--muted); }
+    .toggle-label { font-size: 0.92rem; font-weight: 700; }
+    .toggle-sub { font-size: 0.8rem; color: var(--muted); margin-top: 2px; }
 
     .status-row {
       display: flex; align-items: center; gap: 10px;
-      padding: 12px 14px; border-radius: 10px;
-      background: rgba(255,255,255,0.04); border: 1px solid var(--border);
-      margin-bottom: 16px; font-size: 0.88rem;
+      padding: 12px 14px; border-radius: 12px;
+      background: var(--surface-soft); border: 1px solid var(--border);
+      margin-bottom: 14px; font-size: 0.9rem;
     }
-    .status-row.ok { border-color: rgba(46,204,113,0.3); background: rgba(46,204,113,0.07); }
-    .status-row.err { border-color: rgba(231,76,60,0.3); background: rgba(231,76,60,0.07); }
-    .status-row.checking { border-color: rgba(42,141,191,0.3); background: rgba(42,141,191,0.07); }
-    .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+    .status-row.ok { border-color: #b7e4d4; background: #e8f6f1; color: #14624d; }
+    .status-row.err { border-color: #f3c7c1; background: #fff4f2; color: var(--error); }
+    .status-row.checking { border-color: #b9dff0; background: var(--accent-soft); }
+    .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: var(--accent); }
     .dot.green { background: var(--success); }
-    .dot.red { background: var(--error); }
+    .dot.red { background: #d4655b; }
     .dot.spin {
-      border: 2px solid rgba(42,141,191,0.3); border-top-color: var(--accent);
-      border-radius: 50%; animation: spin 0.8s linear infinite; background: none;
+      width: 14px; height: 14px;
+      border: 2px solid #b9dff0; border-top-color: var(--accent);
+      background: none; animation: spin 0.8s linear infinite;
     }
     @keyframes spin { to { transform: rotate(360deg); } }
 
-    .progress-wrap { margin-bottom: 16px; }
-    .progress-bar { height: 6px; background: var(--border); border-radius: 999px; overflow: hidden; margin-top: 8px; }
+    .progress-wrap { margin-bottom: 14px; }
+    .progress-bar { height: 6px; background: #d7e6ee; border-radius: 999px; overflow: hidden; margin-top: 8px; }
     .progress-fill { height: 100%; background: var(--accent); border-radius: 999px; transition: width 0.3s; }
     .progress-label { font-size: 0.8rem; color: var(--muted); margin-top: 6px; }
 
     .btn {
-      width: 100%; padding: 12px; border-radius: 10px; border: none; cursor: pointer;
-      font-size: 0.95rem; font-weight: 600; transition: all 0.2s; margin-top: 4px;
+      width: 100%; min-height: 48px; padding: 12px; border-radius: 12px; border: none;
+      cursor: pointer; font-size: 1rem; font-weight: 800; margin-top: 4px;
     }
     .btn-primary { background: var(--accent); color: #fff; }
-    .btn-primary:hover { background: var(--accent2); }
-    .btn-primary:disabled { background: var(--border); color: var(--muted); cursor: not-allowed; }
-    .btn-ghost { background: transparent; color: var(--muted); border: 1px solid var(--border); margin-top: 10px; }
-    .btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
+    .btn-primary:hover { background: #247eab; }
+    .btn-primary:disabled { background: #d7e6ee; color: var(--muted); cursor: default; }
+    .btn-ghost {
+      background: var(--surface); color: var(--accent);
+      border: 1px solid var(--accent); font-weight: 700; margin-top: 10px;
+    }
+    .btn-ghost:hover { background: var(--accent-soft); }
 
-    .model-list { margin-bottom: 20px; }
+    .model-list { display: grid; gap: 8px; margin-bottom: 16px; }
     .model-item {
       display: flex; align-items: flex-start; gap: 12px;
-      padding: 12px; border-radius: 10px; border: 1px solid var(--border);
-      margin-bottom: 8px; cursor: pointer; transition: border-color 0.2s;
+      padding: 12px; border-radius: 12px; border: 1px solid var(--border);
+      background: var(--surface); cursor: pointer;
     }
-    .model-item.selected { border-color: var(--accent); background: rgba(42,141,191,0.08); }
-    .model-radio { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--border); margin-top: 2px; flex-shrink: 0; transition: all 0.2s; }
-    .model-item.selected .model-radio { border-color: var(--accent); background: var(--accent); box-shadow: inset 0 0 0 3px var(--card); }
-    .model-name { font-size: 0.88rem; font-weight: 600; }
-    .model-desc { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
+    .model-item.selected { border-color: var(--accent); background: var(--accent-soft); }
+    .model-radio {
+      width: 16px; height: 16px; border-radius: 50%; border: 2px solid #c5d7e0;
+      margin-top: 2px; flex-shrink: 0; background: #fff;
+    }
+    .model-item.selected .model-radio { border-color: var(--accent); background: var(--accent); box-shadow: inset 0 0 0 3px #fff; }
+    .model-name { font-size: 0.92rem; font-weight: 800; }
+    .model-desc { font-size: 0.82rem; color: var(--muted); margin-top: 2px; line-height: 1.45; }
+    .pill {
+      display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px;
+      background: #d8effb; color: var(--accent); font-size: 0.72rem; font-weight: 700;
+      vertical-align: 1px;
+    }
 
     .log-box {
-      background: #0a1e26; border: 1px solid var(--border); border-radius: 8px;
+      background: var(--surface-soft); border: 1px solid var(--border); border-radius: 12px;
       padding: 10px 12px; height: 100px; overflow-y: auto;
-      font-family: 'SF Mono', 'Fira Code', monospace; font-size: 0.75rem; color: var(--muted);
-      margin-bottom: 16px;
+      font-size: 0.78rem; color: var(--muted); margin-bottom: 14px;
     }
     .log-line { margin-bottom: 2px; }
-    .log-line.ok { color: var(--success); }
+    .log-line.ok { color: #14624d; }
     .log-line.err { color: var(--error); }
 
-    .skip-link { text-align: center; margin-top: 16px; font-size: 0.82rem; color: var(--muted); cursor: pointer; }
+    .skip-link {
+      display: block; width: 100%; text-align: center; margin-top: 14px;
+      font-size: 0.84rem; color: var(--muted); cursor: pointer; background: none; border: none;
+    }
     .skip-link:hover { color: var(--accent); }
 
-    .page { display: none; width: 100%; max-width: 480px; }
+    .page { display: none; width: 100%; max-width: 460px; }
     .page.active { display: block; }
   </style>
 </head>
 <body>
-  <div class="logo">OptiLearn</div>
-  <div class="tagline">First-time setup — takes about 2 minutes</div>
+  <main class="shell">
+  <header class="brand">
+    <img class="mark" src="logo.svg" alt="" />
+    <h1>OptiLearn</h1>
+    <p class="tagline">First-time setup. This takes about 2 minutes.</p>
+  </header>
 
-  <div class="steps">
+  <div class="steps" aria-label="Setup steps">
     <div class="step-dot active" id="dot1">1</div>
     <div class="step-line"></div>
     <div class="step-dot" id="dot2">2</div>
@@ -163,18 +220,18 @@
 
       <div id="keyFields">
         <div class="field">
-          <label>Google Gemini API Key <span style="color:var(--muted);font-weight:400">(optional)</span></label>
+          <label>Google Gemini API key <span class="optional">(optional)</span></label>
           <input type="password" id="geminiKey" placeholder="AIza..." autocomplete="off" />
           <div class="hint">Google AI Studio → Create API key. Free tier available.</div>
         </div>
         <div class="field">
-          <label>Beyond Presence API Key <span style="color:var(--muted);font-weight:400">(optional)</span></label>
+          <label>Beyond Presence API key <span class="optional">(optional)</span></label>
           <input type="password" id="beyKey" placeholder="byp-..." autocomplete="off" />
           <div class="hint">Required for the AI avatar voice chat feature.</div>
         </div>
       </div>
 
-      <button class="btn btn-primary" id="btn1">Continue →</button>
+      <button class="btn btn-primary" id="btn1">Continue</button>
       <div class="skip-link" id="skipSetup">Skip everything and set up later</div>
     </div>
   </div>
@@ -201,7 +258,7 @@
       </div>
 
       <div id="ollamaOkSection" style="display:none">
-        <button class="btn btn-primary" id="btn2">Continue →</button>
+        <button class="btn btn-primary" id="btn2">Continue</button>
       </div>
 
       <div class="skip-link" id="skipOllama">Skip — I'll install Ollama later (online mode only)</div>
@@ -220,7 +277,7 @@
         <div class="model-item selected" data-model="gemma4:e2b" onclick="selectModel(this)">
           <div class="model-radio"></div>
           <div>
-            <div class="model-name">Gemma 4 2B <span style="color:var(--accent);font-size:0.75rem">Recommended</span></div>
+            <div class="model-name">Gemma 4 2B <span class="pill">Recommended</span></div>
             <div class="model-desc">Fast, lightweight — works on any computer. ~1.5 GB download.</div>
           </div>
         </div>
@@ -251,12 +308,13 @@
           <div class="dot green"></div>
           <span>Model downloaded and ready</span>
         </div>
-        <button class="btn btn-primary" id="btnLaunch">Launch OptiLearn →</button>
+        <button class="btn btn-primary" id="btnLaunch">Open OptiLearn</button>
       </div>
 
       <div class="skip-link" id="skipModel">Skip — I already have a model or will download later</div>
     </div>
   </div>
+  </main>
 
   <script>
     const ipc = window.setupBridge

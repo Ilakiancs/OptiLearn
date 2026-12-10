@@ -115,3 +115,26 @@ def test_shipped_glossary_is_well_formed():
         if entry["ta"]:
             assert re.search(r"[஀-௿]", entry["ta"]), entry
             assert not re.search(r"[඀-෿ऀ-୿]", entry["ta"]), entry
+
+
+def test_english_question_about_a_sinhala_word_uses_the_sinhala_glossary():
+    text = "What is the Sinhala word for photosynthesis?"
+    assert glossary.glossary_language("en", text) == "si"
+    block = glossary.glossary_prompt_block(text, glossary.glossary_language("en", text))
+    assert "ප්‍රභාසංශ්ලේෂණය" in block
+
+
+def test_sinhala_classroom_keeps_the_official_term_for_an_english_question():
+    block = glossary.glossary_prompt_block(
+        "explain photosynthesis",
+        glossary.glossary_language("si", "explain photosynthesis"),
+    )
+    assert "ප්‍රභාසංශ්ලේෂණය" in block
+
+
+def test_translate_and_learn_prompts_do_not_ask_for_a_greeting():
+    from app.api.routes.feature1 import _ASK_PROMPT, _EXPLAIN_PROMPT
+
+    for prompt in (_ASK_PROMPT, _EXPLAIN_PROMPT):
+        assert "Do not greet" in prompt
+        assert "do not start by saying their name" in prompt
