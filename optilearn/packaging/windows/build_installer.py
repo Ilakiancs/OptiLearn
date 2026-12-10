@@ -129,6 +129,14 @@ for code in app.main.settings.WHISPER_LANGUAGE_MODELS:
         lang_asr = asyncio.run(whisper_client._get_language_pipeline(path))
         lang_asr({"raw": numpy.zeros(16000, dtype=numpy.float32), "sampling_rate": 16000},
                  generate_kwargs={"language": code, "task": "transcribe"})
+# Sinhala and Tamil PDFs need uharfbuzz to join letters, and both fonts per page (#56).
+from app.core.pdf_fonts import shaping_available
+from app.api.routes.translate import _render_notes_pdf
+assert shaping_available(), "uharfbuzz is missing: Sinhala and Tamil PDFs would be unreadable"
+for code, text in (("si", "# ජල චක්‍රය (Water Cycle)\nලංකාව evaporation"), ("ta", "# நீர் சுழற்சி (Water Cycle)\nDNAவின் பங்கு")):
+    pdf = _render_notes_pdf(title="Smoke", content_text=text, content_type="notes",
+                            target_language=code, student={"name": "Smoke"}).body
+    assert b"NotoSans" in pdf and pdf.startswith(b"%PDF"), f"{code} notes PDF failed"
 # PaddleOCR 2.7 crashed on paddle 3.x at the first image; run its detector once.
 from app.services import ocr_client
 ocr_client._get_ocr("en").ocr(numpy.full((64, 256, 3), 255, dtype=numpy.uint8), cls=True)

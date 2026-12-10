@@ -30,6 +30,7 @@ from app.api.sse import sse as _sse
 from app.core.config import settings
 from app.core.glossary import glossary_prompt_block
 from app.core.languages import language_prompt_label
+from app.core.pdf_fonts import load_pdf_fonts, mixed_markup
 from app.core.prompts import OPTILEARN_26B_SYSTEM_PROMPT
 from app.core.text_formatting import normalize_ai_output
 from app.services import db, faiss_store, generated_cache, job_manager
@@ -250,8 +251,6 @@ def _render_translation_pdf(
             from reportlab.lib.pagesizes import A4
             from reportlab.lib.styles import ParagraphStyle
             from reportlab.lib.units import mm
-            from reportlab.pdfbase import pdfmetrics
-            from reportlab.pdfbase.ttfonts import TTFont
             from reportlab.platypus import (
                 HRFlowable,
                 Paragraph,
@@ -263,50 +262,16 @@ def _render_translation_pdf(
         except ImportError as exc:
             raise RuntimeError("ReportLab is not installed.") from exc
 
-        script_font_files = {
-            "si": "NotoSansSinhala-Regular.ttf",
-            "ta": "NotoSansTamil-Regular.ttf",
-            "ar": "NotoSansArabic-Regular.ttf",
-            "fa": "NotoSansArabic-Regular.ttf",
-            "ur": "NotoSansArabic-Regular.ttf",
-            "am": "NotoSansEthiopic-Regular.ttf",
-            "ti": "NotoSansEthiopic-Regular.ttf",
-            "hi": "NotoSansDevanagari-Regular.ttf",
-            "mr": "NotoSansDevanagari-Regular.ttf",
-            "ne": "NotoSansDevanagari-Regular.ttf",
-            "bn": "NotoSansBengali-Regular.ttf",
-            "my": "NotoSansMyanmar-Regular.ttf",
-            "th": "NotoSansThai-Regular.ttf",
-        }
+        # Script fonts have no Latin letters and NotoSans has no Sinhala or Tamil,
+        # so each run of text gets the font that can draw it (#56).
+        fonts = load_pdf_fonts(target_language, fonts_dir)
+        base_font, bold_font = fonts.regular, fonts.bold
 
-        def try_register(font_name: str, font_path: Path) -> bool:
-            try:
-                if font_path.exists() and font_name not in pdfmetrics.getRegisteredFontNames():
-                    pdfmetrics.registerFont(TTFont(font_name, str(font_path)))
-                return font_path.exists()
-            except Exception:
-                logger.warning("Could not register PDF font: {}", font_path)
-                return False
-
-        noto_regular = fonts_dir / "NotoSans-Regular.ttf"
-        noto_bold = fonts_dir / "NotoSans-Bold.ttf"
-        base_font = "Helvetica"
-        bold_font = "Helvetica-Bold"
-        if try_register("NotoSans", noto_regular):
-            base_font = "NotoSans"
-        if try_register("NotoSans-Bold", noto_bold):
-            bold_font = "NotoSans-Bold"
-
-        script_file = script_font_files.get(target_language)
-        if script_file:
-            script_font_name = f"NotoScript-{target_language}"
-            if try_register(script_font_name, fonts_dir / script_file):
-                base_font = script_font_name
+        def para(text: str, style, *, bold: bool = False):
+            return Paragraph(mixed_markup(text, fonts, bold=bold), style)
 
         is_rtl = target_language in {"ar", "fa", "ur", "he"}
         text_align = TA_RIGHT if is_rtl else TA_LEFT
-        safe_title = html.escape(doc_title)
-        safe_subtitle = html.escape(subtitle)
 
         buffer = io.BytesIO()
         doc = SimpleDocTemplate(
@@ -321,18 +286,20 @@ def _render_translation_pdf(
         )
 
         header_data = [[
-            Paragraph("OptiLearn", ParagraphStyle(
+            para("OptiLearn", ParagraphStyle(
                 "header_left",
                 fontName=bold_font,
                 fontSize=10,
                 textColor=white,
-            )),
-            Paragraph("Translated Material", ParagraphStyle(
+                shaping=1,
+            ), bold=True),
+            para("Translated Material", ParagraphStyle(
                 "header_right",
                 fontName=base_font,
                 fontSize=10,
                 textColor=white,
                 alignment=TA_RIGHT,
+                shaping=1,
             )),
         ]]
         header_table = Table(header_data, colWidths=[83 * mm, 83 * mm])
@@ -352,6 +319,7 @@ def _render_translation_pdf(
             textColor=HexColor("#202124"),
             spaceAfter=5,
             alignment=text_align,
+            shaping=1,
         )
         subtitle_style = ParagraphStyle(
             "subtitle",
@@ -361,6 +329,7 @@ def _render_translation_pdf(
             textColor=HexColor("#5f6368"),
             spaceAfter=14,
             alignment=text_align,
+            shaping=1,
         )
         body_style = ParagraphStyle(
             "body",
@@ -370,6 +339,7 @@ def _render_translation_pdf(
             textColor=HexColor("#202124"),
             spaceAfter=7,
             alignment=text_align,
+            shaping=1,
         )
         heading_style = ParagraphStyle(
             "heading",
@@ -380,6 +350,7 @@ def _render_translation_pdf(
             spaceBefore=10,
             spaceAfter=4,
             alignment=text_align,
+            shaping=1,
         )
         footer_style = ParagraphStyle(
             "footer",
@@ -387,13 +358,14 @@ def _render_translation_pdf(
             fontSize=8,
             textColor=HexColor("#9aa0a6"),
             alignment=TA_CENTER,
+            shaping=1,
         )
 
         story = [
             header_table,
             Spacer(1, 6 * mm),
-            Paragraph(safe_title, title_style),
-            Paragraph(safe_subtitle, subtitle_style),
+            para(doc_title, title_style, bold=True),
+            para(subtitle, subtitle_style),
             HRFlowable(width="100%", thickness=1, color=HexColor("#dadce0"), spaceAfter=6 * mm),
         ]
 
@@ -401,16 +373,15 @@ def _render_translation_pdf(
         if not paragraphs:
             paragraphs = [translated_text.strip()]
         for paragraph in paragraphs:
-            safe = html.escape(paragraph)
             if paragraph.startswith("##"):
-                story.append(Paragraph(html.escape(paragraph.lstrip("#").strip()), heading_style))
+                story.append(para(paragraph.lstrip("#").strip(), heading_style, bold=True))
             else:
-                story.append(Paragraph(safe, body_style))
+                story.append(para(paragraph, body_style))
 
         story.extend([
             Spacer(1, 8 * mm),
             HRFlowable(width="100%", thickness=1, color=HexColor("#dadce0"), spaceBefore=4 * mm, spaceAfter=3 * mm),
-            Paragraph("Generated by OptiLearn | Opti5 Labs", footer_style),
+            para("Generated by OptiLearn | Opti5 Labs", footer_style),
         ])
         doc.build(story)
         pdf_data = buffer.getvalue()
