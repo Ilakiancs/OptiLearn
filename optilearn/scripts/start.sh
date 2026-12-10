@@ -105,7 +105,7 @@ async def main():
         password_hash=pw_hash,
         display_name="${_display_name}",
         is_admin=True,
-        initial_password="${_password}",
+        initial_password=None,  # the admin chose it; no readable copy is kept (#60)
         email="${_email}" or None,
     )
     print(f"  Admin account created: {teacher['display_name']} (@{teacher['username']})")

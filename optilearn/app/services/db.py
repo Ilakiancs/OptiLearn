@@ -529,6 +529,16 @@ async def init_db() -> None:
         await db.execute("CREATE INDEX IF NOT EXISTS idx_teacher_sessions_teacher ON teacher_sessions(teacher_id)")
         await db.execute("CREATE INDEX IF NOT EXISTS idx_teacher_sessions_expiry ON teacher_sessions(expires_at)")
         await db.execute("CREATE INDEX IF NOT EXISTS idx_sessions_student ON sessions(student_id)")
+        # #60: a readable password is kept only while it is the one an admin handed out.
+        # Delete it once the teacher has changed it (password_hash no longer matches the
+        # hash stored with it) and for admins who set up their own account.
+        await db.execute(
+            """
+            UPDATE teachers SET initial_password = NULL
+             WHERE initial_password IS NOT NULL
+               AND (created_by IS NULL OR password_hash IS NOT original_password_hash)
+            """
+        )
         await db.commit()
         await _migrate_students_for_auth(db)
         await _sync_mastery_from_quiz_summaries(db)
@@ -736,10 +746,16 @@ async def update_teacher_password(
     password_hash: str,
     initial_password: str | None = None,
 ) -> None:
+    """Set a teacher's password.
+
+    initial_password is the readable copy an admin hands to the teacher, given only when
+    an admin resets it. When the teacher sets their own password (initial_password None)
+    the old copy is deleted: it is no longer their password (#60).
+    """
     async with _get_db() as db:
         if initial_password is None:
             await db.execute(
-                "UPDATE teachers SET password_hash = ? WHERE id = ?",
+                "UPDATE teachers SET password_hash = ?, initial_password = NULL WHERE id = ?",
                 (password_hash, teacher_id),
             )
         else:
