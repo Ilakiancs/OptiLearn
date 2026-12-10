@@ -5,8 +5,20 @@ import {
   getLiveClassStreamToken, saveBlobAsPdf,
 } from '../api/client'
 import {
-  LIVE_AUDIO_SAMPLE_RATE, startAudioCapture, stopAudioCapture, drainPcmToWavBlob,
+  LIVE_AUDIO_SAMPLE_RATE,
+  drainPcmToWavBlob,
+  startAudioCapture,
+  startChunkTimer,
+  stopAudioCapture,
 } from '../utils/audioCapture'
+import {
+  fetchSecurePageUrl,
+  microphoneErrorMessage,
+  microphoneSupportIssue,
+  requestMicrophone,
+  unsupportedMessage,
+  waitingForPermissionMessage,
+} from '../utils/microphone'
 import Spinner from '../components/Spinner'
 import { languageName, t, tn } from '../i18n'
 
@@ -24,10 +36,6 @@ const OTHER_LANGUAGES = [
 const LANGUAGES = [...COMMON_LANGUAGES, ...OTHER_LANGUAGES]
 // A language's name in the interface language (English names above are the fallback).
 const langLabel = (code) => languageName(code, LANGUAGES.find(l => l.code === code)?.name || code)
-
-function getHttpsUrl() {
-  return `https://${window.location.hostname}:8443${window.location.pathname}`
-}
 
 export default function LiveClassTeacherPanel({ onEnd }) {
   const [phase, setPhase] = useState('setup') // setup | recording | ended
@@ -86,24 +94,30 @@ export default function LiveClassTeacherPanel({ onEnd }) {
   async function beginRecording(sid) {
     setMicError('')
 
-    if (!window.isSecureContext) {
-      setMicError(
-        t('Microphone access needs a secure connection. Open {url} in your browser, tap "Advanced" then "Proceed", then start the Live Class again.', { url: getHttpsUrl() })
-      )
+    const supportIssue = microphoneSupportIssue()
+    if (supportIssue === 'insecure') {
+      const url = await fetchSecurePageUrl()
+      setMicError(url
+        ? t('Microphone access needs a secure connection. Open {url} in your browser, tap "Advanced" then "Proceed", then start the Live Class again.', { url })
+        : t('The microphone works only on the secure (https) address, and it is not running. Start OptiLearn from its desktop app, then try again.'))
+      return
+    }
+    if (supportIssue === 'unsupported') {
+      setMicError(unsupportedMessage().text)
       return
     }
 
     let micStream
     try {
-      micStream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      micStream = await requestMicrophone({ onSlow: () => setMicError(waitingForPermissionMessage().text) })
+      setMicError('')
       const capture = await startAudioCapture(micStream, pcmChunksRef, sampleRateRef)
       audioCaptureRef.current = capture
       streamRef.current = micStream
     } catch (err) {
-      const msg = err?.name === 'NotFoundError'
-        ? t('No microphone found. Please connect a microphone, then continue.')
-        : t('Microphone access was blocked. Please allow microphone in your browser settings.')
-      setMicError(msg)
+      if (micStream) micStream.getTracks().forEach(track => track.stop())
+      console.warn('[LiveClass] microphone could not start', err)
+      setMicError(microphoneErrorMessage(err).text)
       return
     }
 
@@ -111,10 +125,8 @@ export default function LiveClassTeacherPanel({ onEnd }) {
     setChunkIndex(0)
     setIsRecording(true)
 
-    const recorder = new MediaRecorder(micStream, { mimeType: 'audio/webm' })
-    recorderRef.current = recorder
-    recorder.ondataavailable = () => sendCurrentChunk(sid)
-    recorder.start(5000)
+    // Every 5 s, send what the microphone captured (silence is skipped).
+    recorderRef.current = startChunkTimer(() => sendCurrentChunk(sid), 5000)
 
     // Start teacher SSE stream
     startTeacherStream(sid)

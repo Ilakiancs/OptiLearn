@@ -261,8 +261,9 @@ function ConnectStudentsView({ isMobile = false }) {
   const url = fallbackUrl.endsWith('/') ? fallbackUrl : `${fallbackUrl}/`
   const mdnsUrl = status?.mdns_url || 'http://optilearn.local:8000/'
   const connectionUrls = Array.from(new Set([url, mdnsUrl].filter(Boolean)))
-  // HTTPS URL for microphone-dependent features (Live Class personal mode, teacher broadcast)
-  const httpsUrl = url.replace(/^http:/, 'https:').replace(/:(\d+)\//, ':8443/')
+  // Secure address for microphone features (Live Translator, teacher broadcast from a
+  // phone or tablet). The server reports it only while its HTTPS port is running.
+  const httpsUrl = status?.https_url || ''
   const portalActive = !!status?.captive_portal_active
   const connectedCount = Number(status?.network_client_count ?? status?.student_count ?? 0)
   const qrSize = isMobile ? 'min(244px, 72vw)' : 'min(292px, 38vh)'
@@ -343,6 +344,26 @@ function ConnectStudentsView({ isMobile = false }) {
             <div style={{ color: 'var(--color-text-muted)', fontSize: '0.84rem', lineHeight: 1.5 }}>
               {t('Use the numeric address first so students stay signed in. optilearn.local is optional and may not open on some iPhone, iPad, or hotspot networks.')}
             </div>
+
+            {httpsUrl && (
+              <div style={{ width: '100%', display: 'grid', gap: 6 }}>
+                <div style={{ fontSize: '0.86rem', fontWeight: 700, color: 'var(--color-text)' }}>
+                  {t('Secure address for the microphone (Live Translator)')}
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'minmax(0, 1fr) auto', alignItems: 'center', gap: 8, width: '100%' }}>
+                  <code style={{ fontSize: isMobile ? '0.95rem' : '1.05rem', fontWeight: 700, color: 'var(--color-text)', background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 10, padding: '8px 12px', wordBreak: 'break-all' }}>
+                    {httpsUrl}
+                  </code>
+                  <button type="button" onClick={() => copyUrl(httpsUrl)} style={{ ...refreshBtnStyle, minHeight: 38, justifyContent: 'center' }}>
+                    <Copy size={15} />
+                    {copied === httpsUrl ? t('Copied') : t('Copy')}
+                  </button>
+                </div>
+                <div style={{ color: 'var(--color-text-muted)', fontSize: '0.8rem', lineHeight: 1.5 }}>
+                  {t('Phones show a security warning the first time. Students tap "Advanced", then "Proceed", and sign in again.')}
+                </div>
+              </div>
+            )}
 
             <ol style={{ margin: 0, paddingLeft: 22, lineHeight: 1.65, color: 'var(--color-text-muted)', fontSize: '0.9rem' }}>
               <li>{t('Connect to the "OptiLearn" WiFi on your device')}</li>

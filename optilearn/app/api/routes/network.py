@@ -7,6 +7,7 @@ student devices tracked by client_tracker.
 """
 from __future__ import annotations
 
+import asyncio
 import base64
 import io
 
@@ -73,6 +74,37 @@ def _primary_connect_url() -> str:
 
 def _mdns_connect_url() -> str:
     return f"http://optilearn.local:{settings.PORT}/"
+
+
+# Whether the HTTPS listener (started by desktop.py, needed for phone microphones) is up.
+# Probed rather than assumed: a server started with plain `uvicorn` has no HTTPS port.
+_HTTPS_PROBE_TTL = 10.0
+_https_probe_cache: tuple[float, bool] = (-_HTTPS_PROBE_TTL, False)
+
+
+async def _https_listener_up() -> bool:
+    global _https_probe_cache  # noqa: PLW0603
+    checked_at, up = _https_probe_cache
+    if _time_mod.monotonic() - checked_at < _HTTPS_PROBE_TTL:
+        return up
+    up = False
+    try:
+        _, writer = await asyncio.wait_for(
+            asyncio.open_connection("127.0.0.1", settings.HTTPS_PORT), timeout=0.5
+        )
+        writer.close()
+        up = True
+    except (OSError, asyncio.TimeoutError):
+        up = False
+    _https_probe_cache = (_time_mod.monotonic(), up)
+    return up
+
+
+async def _https_connect_url() -> str | None:
+    """Secure classroom address for microphone features, or None when HTTPS is not running."""
+    if not await _https_listener_up():
+        return None
+    return f"https://{get_cached_hotspot_ip()}:{settings.HTTPS_PORT}/"
 
 
 @router.get("/generate_204", include_in_schema=False)
@@ -153,12 +185,15 @@ async def _network_payload() -> dict:
     now = _time.time()
     live_heartbeat_ips = {ip for ip, ts in _heartbeat_ips.items() if now - ts <= HEARTBEAT_WINDOW_SECONDS}
     live_count = len(live_heartbeat_ips & browser_ips) if live_heartbeat_ips else len(browser_ips)
+    https_url = await _https_connect_url()
 
     return {
         "hotspot_ip": hotspot_ip,
         "server_url": get_server_url(),
         "connect_url": _primary_connect_url(),
         "mdns_url": _mdns_connect_url(),
+        "https_url": https_url,
+        "https_port": settings.HTTPS_PORT if https_url else None,
         "captive_portal_active": is_captive_portal_active(),
         "port": settings.PORT,
         "student_count": db_student_count,
