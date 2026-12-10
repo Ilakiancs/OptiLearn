@@ -22,6 +22,7 @@ import {
   getStudent,
   startPersonaCall,
   startSession,
+  checkQuizAnswer,
   submitQuiz,
   uploadImage,
   warmupTutor,
@@ -468,19 +469,33 @@ export default function StudentSession() {
     }
   }
 
-  function handleQuizAnswer(answer) {
+  async function handleQuizAnswer(selected) {
     if (quizSubmittingRef.current || pendingAnswer !== null) return
     quizSubmittingRef.current = true
     const question = quizData.questions[quizIndex]
-    const isCorrect = answer === question.answer
 
-    setPendingAnswer({ answer, isCorrect, correctAnswer: question.answer })
+    // The server holds the answer key; it marks the answer and keeps the first one given.
+    let checked
+    try {
+      checked = await checkQuizAnswer({ student_id: studentId, question_id: question.id, answer: selected })
+    } catch (err) {
+      quizSubmittingRef.current = false
+      if (err.status === 404) {
+        setUiMessage(t('This quiz has changed. Please start it again.'))
+        setMode('chat')
+      } else {
+        setUiMessage(t('Could not check that answer. Please check your connection.'))
+      }
+      return
+    }
+    const answer = checked.answer
+
+    setPendingAnswer({ answer, isCorrect: checked.correct, correctAnswer: checked.correct_answer })
 
     setTimeout(async () => {
       const newAnswers = [...quizAnswers, {
         question_id: question.id,
         answer,
-        correct_answer: question.answer,
       }]
       setQuizAnswers(newAnswers)
       setPendingAnswer(null)

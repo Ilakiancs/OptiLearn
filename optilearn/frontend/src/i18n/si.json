@@ -844,5 +844,7 @@
   "The microphone works only on the secure (https) address. Ask your teacher for it.": "මයික්‍රොෆෝනය ක්‍රියා කරන්නේ ආරක්ෂිත (https) ලිපිනයේ පමණි. එය ඔබේ ගුරුවරයාගෙන් ඉල්ලන්න.",
   "The microphone works only on the secure address. Open the link below. If the browser shows a warning, tap \"Advanced\", then \"Proceed\". You may need to sign in again.": "මයික්‍රොෆෝනය ක්‍රියා කරන්නේ ආරක්ෂිත ලිපිනයේ පමණි. පහත සබැඳිය විවෘත කරන්න. බ්‍රවුසරය අනතුරු ඇඟවීමක් පෙන්වන්නේ නම්, \"Advanced\", පසුව \"Proceed\" තට්ටු කරන්න. ඔබට නැවත පුරනය වීමට සිදු විය හැක.",
   "This browser cannot use the microphone. Open this page in Chrome or Safari.": "මෙම බ්‍රවුසරයට මයික්‍රොෆෝනය භාවිත කළ නොහැක. මෙම පිටුව Chrome හෝ Safari වලින් විවෘත කරන්න.",
-  "Waiting for microphone permission. If no request appeared, open this page in Chrome or Safari.": "මයික්‍රොෆෝන අවසරය සඳහා රැඳී සිටිමින්. ඉල්ලීමක් නොපෙන්වූයේ නම්, මෙම පිටුව Chrome හෝ Safari වලින් විවෘත කරන්න."
+  "Waiting for microphone permission. If no request appeared, open this page in Chrome or Safari.": "මයික්‍රොෆෝන අවසරය සඳහා රැඳී සිටිමින්. ඉල්ලීමක් නොපෙන්වූයේ නම්, මෙම පිටුව Chrome හෝ Safari වලින් විවෘත කරන්න.",
+  "Could not check that answer. Please check your connection.": "පිළිතුර පරීක්ෂා කළ නොහැකි විය. කරුණාකර ඔබේ සම්බන්ධතාව පරීක්ෂා කරන්න.",
+  "This quiz has changed. Please start it again.": "මෙම ප්‍රශ්නාවලිය වෙනස් වී ඇත. කරුණාකර එය නැවත අරඹන්න."
 }

@@ -844,5 +844,7 @@
   "The microphone works only on the secure (https) address. Ask your teacher for it.": "ஒலிவாங்கி பாதுகாப்பான (https) முகவரியில் மட்டுமே இயங்கும். அதை உங்கள் ஆசிரியரிடம் கேளுங்கள்.",
   "The microphone works only on the secure address. Open the link below. If the browser shows a warning, tap \"Advanced\", then \"Proceed\". You may need to sign in again.": "ஒலிவாங்கி பாதுகாப்பான முகவரியில் மட்டுமே இயங்கும். கீழே உள்ள இணைப்பைத் திறக்கவும். உலாவி எச்சரிக்கை காட்டினால், \"Advanced\", பின்னர் \"Proceed\" ஐத் தட்டவும். நீங்கள் மீண்டும் உள்நுழைய வேண்டியிருக்கலாம்.",
   "This browser cannot use the microphone. Open this page in Chrome or Safari.": "இந்த உலாவியால் ஒலிவாங்கியைப் பயன்படுத்த முடியாது. இந்தப் பக்கத்தை Chrome அல்லது Safari இல் திறக்கவும்.",
-  "Waiting for microphone permission. If no request appeared, open this page in Chrome or Safari.": "ஒலிவாங்கி அனுமதிக்காகக் காத்திருக்கிறது. கோரிக்கை எதுவும் தோன்றவில்லை என்றால், இந்தப் பக்கத்தை Chrome அல்லது Safari இல் திறக்கவும்."
+  "Waiting for microphone permission. If no request appeared, open this page in Chrome or Safari.": "ஒலிவாங்கி அனுமதிக்காகக் காத்திருக்கிறது. கோரிக்கை எதுவும் தோன்றவில்லை என்றால், இந்தப் பக்கத்தை Chrome அல்லது Safari இல் திறக்கவும்.",
+  "Could not check that answer. Please check your connection.": "விடையைச் சரிபார்க்க முடியவில்லை. உங்கள் இணைப்பைச் சரிபார்க்கவும்.",
+  "This quiz has changed. Please start it again.": "இந்த வினாடி வினா மாறியுள்ளது. தயவுசெய்து மீண்டும் தொடங்கவும்."
 }

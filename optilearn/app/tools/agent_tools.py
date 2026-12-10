@@ -210,6 +210,10 @@ async def generate_quiz(
     Generate a multiple-choice quiz using the AI model, then prepend any
     teacher-authored quizzes assigned to this student (or 'all').
     Teacher quizzes take priority and appear first.
+
+    The answers are stored server-side for /api/quiz/check and /api/quiz/submit and
+    are not in the result (#59): it goes to the student's browser, into the saved
+    chat history and back to the model, none of which should see the answers.
     """
     # Fetch teacher quizzes for this student
     teacher_questions: list[dict] = []
@@ -223,6 +227,7 @@ async def generate_quiz(
                         "question": q.get("question", ""),
                         "options": q.get("options", []),
                         "answer": q.get("correct_answer", q.get("answer", "")),
+                        "explanation": q.get("explanation", ""),
                         "type": "mcq",
                         "source": "teacher",
                     })
@@ -295,7 +300,20 @@ async def generate_quiz(
         "Quiz: {} teacher + {} AI question(s) topic='{}' level={} language={}",
         len(teacher_questions), len(ai_questions), topic, level, language,
     )
-    return {"questions": all_questions}
+    if student_id:
+        await db.store_quiz_keys(student_id, [
+            {
+                "question_id": q["id"],
+                "question": q["question"],
+                "answer": q["answer"],
+                "explanation": q.get("explanation", ""),
+            }
+            for q in all_questions
+        ])
+    else:
+        logger.warning("Quiz generated without a student; its answers cannot be checked.")
+    hidden = {"answer", "explanation"}
+    return {"questions": [{k: v for k, v in q.items() if k not in hidden} for q in all_questions]}
 
 
 # ──────────────────────────────────────────────────────────────

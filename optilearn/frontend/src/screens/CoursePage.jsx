@@ -14,7 +14,7 @@ import {
   X,
   XCircle,
 } from '@phosphor-icons/react'
-import { getMaterialsBySubject, getQuizzesBySubject, submitQuiz, getStudentProgress } from '../api/client'
+import { checkQuizAnswer, getMaterialsBySubject, getQuizzesBySubject, submitQuiz, getStudentProgress } from '../api/client'
 import MaterialViewer from '../components/MaterialViewer'
 import { t, tk, tn } from '../i18n'
 
@@ -41,36 +41,57 @@ function TypeBadge({ path }) {
 export function QuizFlow({ quiz, studentId, onDone }) {
   const [idx, setIdx] = useState(0)
   const [sel, setSel] = useState(null)
-  const [confirmed, setConfirmed] = useState(false)
+  // The server's verdict on the current answer: { answer, correct, correct_answer, explanation }.
+  const [checked, setChecked] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
   const [answers, setAnswers] = useState([])
   const [result, setResult] = useState(null)
   const questions = quiz.questions || []
   const question = questions[idx]
+  const confirmed = checked !== null
 
-  function confirm() {
-    if (!sel || confirmed) return
-    setConfirmed(true)
+  function quizError(err, fallback) {
+    return err?.status === 404 || err?.status === 409 ? t('This quiz has changed. Please start it again.') : t(fallback)
   }
 
-  function next() {
-    const updatedAnswers = [...answers, { question_id: question.question, answer: sel, correct_answer: question.correct_answer }]
-    setAnswers(updatedAnswers)
+  async function confirm() {
+    if (!sel || confirmed || busy) return
+    setBusy(true)
+    setError('')
+    try {
+      // Students do not receive the answer key; the server marks the answer and keeps
+      // the first one given.
+      const verdict = await checkQuizAnswer({ student_id: studentId, question_id: question.id, answer: sel })
+      setSel(verdict.answer)
+      setChecked(verdict)
+    } catch (err) {
+      setError(quizError(err, 'Could not check that answer. Please check your connection.'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function next() {
+    const updatedAnswers = [...answers, { question_id: question.id, answer: checked.answer }]
     if (idx + 1 < questions.length) {
+      setAnswers(updatedAnswers)
       setIdx((i) => i + 1)
       setSel(null)
-      setConfirmed(false)
+      setChecked(null)
       return
     }
 
-    submitQuiz({ student_id: studentId, topic: quiz.subject || quiz.title, answers: updatedAnswers })
-      .then((r) => setResult(r))
-      .catch(() =>
-        setResult({
-          score: updatedAnswers.filter((x) => x.answer === x.correct_answer).length / questions.length,
-          new_level: 'intermediate',
-          mastery: 0.5,
-        })
-      )
+    setBusy(true)
+    setError('')
+    try {
+      setResult(await submitQuiz({ student_id: studentId, topic: quiz.subject || quiz.title, answers: updatedAnswers }))
+      setAnswers(updatedAnswers)
+    } catch (err) {
+      setError(quizError(err, 'Could not save quiz results. Please check your connection.'))
+    } finally {
+      setBusy(false)
+    }
   }
 
   if (result) {
@@ -118,7 +139,7 @@ export function QuizFlow({ quiz, studentId, onDone }) {
           let endLabel = null
 
           if (confirmed) {
-            if (opt === question.correct_answer) {
+            if (opt === checked.correct_answer) {
               bg = '#0f2c23'
               border = '#2c9b7d'
               color = '#7ddfbf'
@@ -139,7 +160,7 @@ export function QuizFlow({ quiz, studentId, onDone }) {
           return (
             <button
               key={i}
-              onClick={() => !confirmed && setSel(opt)}
+              onClick={() => !confirmed && !busy && setSel(opt)}
               style={{ padding: '12px 14px', textAlign: 'left', background: bg, border: `2px solid ${border}`, color, borderRadius: 'var(--radius-md)', fontSize: '0.92rem', cursor: confirmed ? 'default' : 'pointer', transition: 'all 0.12s', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}
             >
               <span>{opt}</span>
@@ -154,19 +175,25 @@ export function QuizFlow({ quiz, studentId, onDone }) {
         })}
       </div>
 
-      {confirmed && question.explanation && (
+      {confirmed && checked.explanation && (
         <div style={{ background: 'var(--color-surface-2)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-md)', padding: '10px 14px', fontSize: '0.85rem', color: 'var(--color-text-muted)', marginBottom: 14, lineHeight: 1.6, display: 'flex', alignItems: 'center', gap: 8 }}>
           <Lightbulb size={15} />
-          <span>{question.explanation}</span>
+          <span>{checked.explanation}</span>
+        </div>
+      )}
+
+      {error && (
+        <div role="alert" style={{ color: 'var(--color-danger)', fontSize: '0.85rem', marginBottom: 12 }}>
+          {error}
         </div>
       )}
 
       {!confirmed ? (
-        <button onClick={confirm} disabled={!sel} style={{ width: '100%', padding: '12px', background: sel ? 'var(--color-primary)' : 'var(--color-primary-dim)', color: '#fff', border: 'none', borderRadius: 'var(--radius-md)', fontWeight: 600, cursor: sel ? 'pointer' : 'default', fontSize: '0.95rem' }}>
+        <button onClick={confirm} disabled={!sel || busy} style={{ width: '100%', padding: '12px', background: sel ? 'var(--color-primary)' : 'var(--color-primary-dim)', color: '#fff', border: 'none', borderRadius: 'var(--radius-md)', fontWeight: 600, cursor: sel && !busy ? 'pointer' : 'default', fontSize: '0.95rem' }}>
           {t('Confirm answer')}
         </button>
       ) : (
-        <button onClick={next} style={{ width: '100%', padding: '12px', background: 'var(--color-primary)', color: '#fff', border: 'none', borderRadius: 'var(--radius-md)', fontWeight: 600, cursor: 'pointer', fontSize: '0.95rem', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+        <button onClick={next} disabled={busy} style={{ width: '100%', padding: '12px', background: 'var(--color-primary)', color: '#fff', border: 'none', borderRadius: 'var(--radius-md)', fontWeight: 600, cursor: 'pointer', fontSize: '0.95rem', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
           <span>{idx + 1 < questions.length ? t('Next') : t('Finish quiz')}</span>
           {idx + 1 < questions.length && <ArrowRight size={14} />}
         </button>

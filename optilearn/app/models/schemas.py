@@ -31,11 +31,14 @@ class ChatRequest(BaseModel):
 
 
 class QuizAnswer(BaseModel):
-    """A single quiz answer submitted by the student."""
+    """A single quiz answer submitted by the student.
+
+    The server grades it against its own answer key (quiz_answer_keys); a
+    correct_answer sent by an older browser is ignored.
+    """
 
     question_id: str
     answer: str
-    correct_answer: str
 
 
 class SubmitQuizRequest(BaseModel):
@@ -44,7 +47,15 @@ class SubmitQuizRequest(BaseModel):
     student_id: str
     session_id: str | None = None
     topic: str
-    answers: list[QuizAnswer]
+    answers: list[QuizAnswer] = Field(..., min_length=1)
+
+
+class CheckQuizAnswerRequest(BaseModel):
+    """Request body for POST /api/quiz/check: one answer, checked as soon as it is given."""
+
+    student_id: str
+    question_id: str
+    answer: str
 
 
 class TeacherChatRequest(BaseModel):
